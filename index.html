@@ -10,7 +10,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body {
-      background: #070b14;
+      background: #0f172a;
       color: #f8fafc;
       display: flex;
       flex-direction: column;
@@ -31,7 +31,7 @@
     .top-bar {
       width: 960px;
       max-width: 100%;
-      background: linear-gradient(90deg, #1e293b, #0f172a);
+      background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
       padding: 10px 16px;
@@ -42,16 +42,10 @@
       gap: 10px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.4);
     }
-    .top-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
     .scoreboard { display: flex; gap: 8px; flex-wrap: wrap; }
     .player-badge {
-      padding: 5px 10px;
-      border-radius: 7px;
+      padding: 5px 11px;
+      border-radius: 8px;
       font-size: 13px;
       font-weight: 700;
       background: #0f172a;
@@ -60,19 +54,6 @@
       align-items: center;
       gap: 6px;
     }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-    .rename-mini-btn {
-      background: #334155;
-      color: #e2e8f0;
-      border: 1px solid #475569;
-      padding: 5px 10px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      flex: none;
-    }
-    .rename-mini-btn:hover { background: #475569; }
     .phase-info {
       font-size: 14px;
       font-weight: 800;
@@ -84,7 +65,7 @@
       width: 960px;
       max-width: 100%;
       min-height: 520px;
-      background: #0f172a;
+      background: #38bdf8;
       border: 2px solid #334155;
       border-radius: 14px;
       overflow: hidden;
@@ -99,7 +80,7 @@
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(9, 13, 24, 0.90);
+      background: rgba(15, 23, 42, 0.90);
       backdrop-filter: blur(4px);
       display: flex;
       flex-direction: column;
@@ -114,7 +95,7 @@
     .hidden { display: none !important; }
     h1 {
       font-size: 30px;
-      background: linear-gradient(90deg, #38bdf8, #a855f7);
+      background: linear-gradient(90deg, #facc15, #fb923c, #f43f5e);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       letter-spacing: 0.6px;
@@ -127,7 +108,7 @@
       border-radius: 12px;
       padding: 16px;
       width: 100%;
-      max-width: 460px;
+      max-width: 470px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -140,7 +121,7 @@
       border: 1px solid #475569;
       background: #0f172a;
       color: #fff;
-      font-size: 14px;
+      font-size: 15px;
       outline: none;
     }
     input:focus { border-color: #38bdf8; }
@@ -164,6 +145,34 @@
     .btn-green { background: #16a34a; color: #fff; }
     .btn-amber { background: #d97706; color: #fff; }
     .btn-gray { background: #334155; color: #e2e8f0; }
+
+    /* Hayvan Seçim Kartları */
+    .animal-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .animal-btn {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 8px 4px;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .animal-btn.selected {
+      border-color: #facc15;
+      background: #1e293b;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.3);
+    }
+    .animal-btn.taken {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
 
     /* Sürpriz Kutu Modalı */
     .crate-box {
@@ -211,7 +220,6 @@
       box-shadow: 0 8px 20px rgba(250, 204, 21, 0.25);
     }
 
-    /* Alt Yerleştirme Çubuğu */
     .build-bar {
       position: absolute;
       bottom: 12px;
@@ -277,11 +285,8 @@
 <body>
   <div class="container">
     <div class="top-bar">
-      <div class="top-left">
-        <div class="scoreboard" id="scoreboard">
-          <span style="color:#4ade80; font-size:13px; font-weight:700;">Oyun Hazır • Mod Seçin</span>
-        </div>
-        <button class="rename-mini-btn" onclick="openRenameModal()">✏️ İsim Değiştir</button>
+      <div class="scoreboard" id="scoreboard">
+        <span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>
       </div>
       <div class="phase-info" id="phaseInfo">Ana Menü</div>
     </div>
@@ -292,7 +297,7 @@
       <!-- Alt Yerleştirme Bilgi Çubuğu -->
       <div class="build-bar hidden" id="buildBar"></div>
 
-      <!-- SÜPRİZ KUTU EKRANI (Her Tur Başında) -->
+      <!-- SÜRPRİZ KUTU EKRANI -->
       <div class="overlay hidden" id="crateOverlay" style="z-index: 8;">
         <h2 id="crateTitle">Tur 1 • Eşya Kutusu Açılıyor!</h2>
         <div id="crateClosedView" style="display:flex; flex-direction:column; align-items:center; gap:10px;">
@@ -307,32 +312,32 @@
 
       <!-- ANA MENÜ -->
       <div class="overlay" id="menuOverlay">
-        <h1>ONLINE TUZAK YARIŞI</h1>
-        <p>Her turda kutudan çıkan 1 eşyayı seçip haritaya koy, rakiplerinden önce bayrağa ulaş!</p>
+        <h1>TAVUK & AT PARKURU</h1>
+        <p>Kutudan çıkan tuzakları kur, duvarlara tutunup zıpla ve rakiplerinden önce bayrağa ulaş!</p>
 
         <div class="card">
-          <div style="text-align:left; font-size:12px; color:#94a3b8; font-weight:700;">OYUNCU İSMİN:</div>
-          <input type="text" id="nickInput" maxlength="12" placeholder="İsmini yaz (Örn: Poyraz)" oninput="onMenuNickInput()" />
+          <div style="text-align:left; font-size:12px; color:#94a3b8; font-weight:700;">KARAKTERİNİ SEÇ:</div>
+          <div class="animal-grid" id="menuAnimalGrid"></div>
 
-          <div class="btn-row">
+          <div class="btn-row" style="margin-top:2px;">
             <button class="btn-blue" id="btnCreate2" onclick="createRoom(2)">2 Kişilik<br><span style="font-size:11px;font-weight:400;">Kısa Harita</span></button>
             <button class="btn-teal" id="btnCreate3" onclick="createRoom(3)">3 Kişilik<br><span style="font-size:11px;font-weight:400;">Kısa Harita</span></button>
             <button class="btn-purple" id="btnCreate4" onclick="createRoom(4)">4 Kişilik<br><span style="font-size:11px;font-weight:400;">Uzun Harita</span></button>
           </div>
 
-          <div class="btn-row" style="margin-top:4px;">
+          <div class="btn-row" style="margin-top:2px;">
             <input type="text" id="roomCodeInput" maxlength="4" placeholder="4 Haneli Oda Kodu" style="flex:1; text-align:center; font-weight:bold; letter-spacing:2px;" />
             <button class="btn-green" id="btnJoin" onclick="joinRoom()" style="flex:0.9;">Odaya Katıl</button>
           </div>
 
-          <div class="btn-row" style="margin-top:4px;">
+          <div class="btn-row" style="margin-top:2px;">
             <button class="btn-gray" onclick="startOfflineTest(3)">Test Modu (Kısa Map)</button>
             <button class="btn-gray" onclick="startOfflineTest(4)">Test Modu (4P Uzun Map)</button>
           </div>
 
           <div class="status-text" id="menuStatus"></div>
         </div>
-        <div class="controls-hint">Hareket: A/D veya Sol/Sağ Ok • Zıpla: W / Space / Yukarı Ok • Eşya Koy: Sol Tık</div>
+        <div class="controls-hint">Hareket: A/D veya Ok Tuşları • Zıpla & Duvar Zıplaması: W / Space / Yukarı Ok</div>
       </div>
 
       <!-- LOBİ BEKLEME EKRANI -->
@@ -341,11 +346,10 @@
         <div class="room-code-box" id="displayRoomCode">----</div>
         <p id="lobbyMapDesc">Arkadaşlarına bu 4 haneli kodu ver.</p>
         <div class="card" id="lobbyPlayerList"></div>
-        <div class="btn-row" style="width:100%; max-width:460px;">
+        <div class="btn-row" style="width:100%; max-width:470px;">
           <button class="btn-green hidden" id="startGameBtn" onclick="hostStartGame()">Oyunu Başlat</button>
           <button class="btn-amber hidden" id="soloStartBtn" onclick="hostStartGame()">Tek Başına Başlat</button>
-          <button class="btn-blue" onclick="openRenameModal()" style="flex:0.75;">✏️ İsim Değiştir</button>
-          <button class="btn-gray" onclick="leaveRoom()" style="flex:0.7;">Çık</button>
+          <button class="btn-gray" onclick="leaveRoom()" style="flex:0.65;">Çık</button>
         </div>
       </div>
 
@@ -358,18 +362,6 @@
         <h2 id="roundTitle">Tur Bitti!</h2>
         <div class="card" id="roundSummary"></div>
         <button class="btn-amber hidden" id="restartGameBtn" onclick="hostStartGame()" style="max-width:260px;">Tekrar Oyna</button>
-      </div>
-
-      <!-- İSİM DEĞİŞTİRME PENCERESİ -->
-      <div class="overlay hidden" id="renameOverlay" style="z-index: 20;">
-        <h2>İsmini Değiştir</h2>
-        <div class="card" style="max-width:360px;">
-          <input type="text" id="renameInput" maxlength="12" placeholder="Yeni ismini yaz..." />
-          <div class="btn-row">
-            <button class="btn-green" onclick="confirmRename()">Kaydet</button>
-            <button class="btn-gray" onclick="closeRenameModal()">İptal</button>
-          </div>
-        </div>
       </div>
     </div>
   </div>
@@ -386,66 +378,76 @@
       "wss://broker.emqx.io:8084/mqtt",
       "wss://broker.hivemq.com:8884/mqtt"
     ];
-    const TOPIC_ROOT = "tr-fizik-sim-v2-2026/";
+    const TOPIC_ROOT = "uch-parkur-tr-2026/";
 
-    const PLAYER_COLORS = ["#38bdf8", "#f43f5e", "#22c55e", "#eab308"];
+    // Ultimate Chicken Horse Tarzı Hayvan Karakterleri (İsimsiz)
+    const ANIMALS = {
+      chicken: { id: "chicken", label: "Tavuk", emoji: "🐔", color: "#f8fafc", badgeColor: "#f87171" },
+      horse:   { id: "horse",   label: "At",    emoji: "🐴", color: "#b45309", badgeColor: "#fb923c" },
+      sheep:   { id: "sheep",   label: "Koyun", emoji: "🐑", color: "#e2e8f0", badgeColor: "#38bdf8" },
+      raccoon: { id: "raccoon", label: "Rakun", emoji: "🦝", color: "#64748b", badgeColor: "#a855f7" }
+    };
+    const ANIMAL_KEYS = Object.keys(ANIMALS);
 
     const ITEM_TYPES = {
-      block:   { name: "Taş Blok",     icon: "🧱", color: "#94a3b8", desc: "Güvenli zemin bloğu" },
+      block:   { name: "Ahşap Blok",   icon: "📦", color: "#d97706", desc: "Üstüne bas & duvara tutun" },
       spike:   { name: "Diken",        icon: "🔺", color: "#ef4444", desc: "Değeni anında eler" },
       saw:     { name: "Testere",      icon: "⚙️", color: "#f97316", desc: "Dönen ölümcül bıçak" },
       bounce:  { name: "Zıplama Yayı", icon: "🟣", color: "#c084fc", desc: "Çok yükseğe fırlatır" },
-      crumble: { name: "Çöken Taş",    icon: "⏳", color: "#fbbf24", desc: "Basınca 0.5sn sonra kırılır" },
-      ice:     { name: "Buz Bloğu",    icon: "🧊", color: "#67e8f9", desc: "Aşırı kaygan zemin" },
+      crumble: { name: "Çöken Tahta",  icon: "⏳", color: "#fbbf24", desc: "Basınca 0.5sn sonra kırılır" },
+      ice:     { name: "Buz Bloğu",    icon: "🧊", color: "#38bdf8", desc: "Kaygan (duvara tutunulmaz)" },
       laser:   { name: "Lazer Tuzak",  icon: "⚡", color: "#fb7185", desc: "Aralıklı dikey lazer atar" }
     };
 
     const START_POS = { x: 45, y: 340 };
 
-    // Oyuncu sayısına göre dinamik harita düzeni (3 kişilik kısa, 4 kişilik uzun)
+    // 3 Kişilik Kısa Harita, 4 Kişilik Uzun Harita (Duvar zıplamasına uygun duvarlarla)
     function getMapConfig(maxPlayers) {
       if (maxPlayers === 4) {
-        const cols = 32; // 1280px Uzun Harita
+        const cols = 34; // 1360px Uzun Harita
         return {
           cols,
           worldWidth: cols * TILE,
           label: "Uzun Harita (4 Kişilik)",
-          flagRect: { x: 30 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
+          flagRect: { x: 32 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
           staticBlocks: [
             // Başlangıç
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
             // Ada 1
-            { gx: 9, gy: 9 }, { gx: 10, gy: 9 },
+            { gx: 8, gy: 9 }, { gx: 9, gy: 9 },
+            // Duvar Zıplaması Kulesi 1
+            { gx: 14, gy: 5 }, { gx: 14, gy: 6 }, { gx: 14, gy: 7 }, { gx: 14, gy: 8 },
             // Ada 2
-            { gx: 17, gy: 8 }, { gx: 18, gy: 8 },
-            // Ada 3
-            { gx: 24, gy: 7 }, { gx: 25, gy: 7 },
+            { gx: 19, gy: 8 }, { gx: 20, gy: 8 },
+            // Duvar Zıplaması Kulesi 2
+            { gx: 25, gy: 4 }, { gx: 25, gy: 5 }, { gx: 25, gy: 6 }, { gx: 25, gy: 7 },
             // Bitiş
-            { gx: 29, gy: 6 }, { gx: 30, gy: 6 }, { gx: 31, gy: 6 },
-            { gx: 29, gy: 7 }, { gx: 30, gy: 7 }, { gx: 31, gy: 7 }
+            { gx: 31, gy: 6 }, { gx: 32, gy: 6 }, { gx: 33, gy: 6 },
+            { gx: 31, gy: 7 }, { gx: 32, gy: 7 }, { gx: 33, gy: 7 }
           ]
         };
       } else if (maxPlayers === 3) {
-        const cols = 19; // 760px Kısa Harita
+        const cols = 20; // 800px Kısa Harita
         return {
           cols,
           worldWidth: cols * TILE,
           label: "Kısa Harita (3 Kişilik)",
-          flagRect: { x: 17 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
+          flagRect: { x: 18 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
           staticBlocks: [
             // Başlangıç
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
-            // Tek Orta Ada
-            { gx: 9, gy: 8 }, { gx: 10, gy: 8 },
+            // Orta Ada + Duvar Zıplaması Bloğu
+            { gx: 8, gy: 9 }, { gx: 9, gy: 9 },
+            { gx: 12, gy: 5 }, { gx: 12, gy: 6 }, { gx: 12, gy: 7 },
             // Bitiş
-            { gx: 16, gy: 6 }, { gx: 17, gy: 6 }, { gx: 18, gy: 6 },
-            { gx: 16, gy: 7 }, { gx: 17, gy: 7 }, { gx: 18, gy: 7 }
+            { gx: 17, gy: 6 }, { gx: 18, gy: 6 }, { gx: 19, gy: 6 },
+            { gx: 17, gy: 7 }, { gx: 18, gy: 7 }, { gx: 19, gy: 7 }
           ]
         };
       } else {
-        const cols = 22; // 880px 2 Kişilik Harita
+        const cols = 22; // 880px 2 Kişilik Kısa Harita
         return {
           cols,
           worldWidth: cols * TILE,
@@ -455,8 +457,9 @@
             // Başlangıç
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
-            // Orta Ada
-            { gx: 10, gy: 9 }, { gx: 11, gy: 9 },
+            // Orta Ada + Duvar Zıplaması Bloğu
+            { gx: 9, gy: 9 }, { gx: 10, gy: 9 },
+            { gx: 14, gy: 5 }, { gx: 14, gy: 6 }, { gx: 14, gy: 7 },
             // Bitiş
             { gx: 19, gy: 6 }, { gx: 20, gy: 6 }, { gx: 21, gy: 6 },
             { gx: 19, gy: 7 }, { gx: 20, gy: 7 }, { gx: 21, gy: 7 }
@@ -473,7 +476,7 @@
     let isOffline = false;
     let roomCode = null;
     let myId = "u_" + Math.random().toString(36).substring(2, 10);
-    let myName = "Oyuncu";
+    let myAnimal = "chicken";
 
     // Oyun Durumu
     let roomState = null;
@@ -487,92 +490,61 @@
     let mouseCanvasPos = { x: 480, y: 260 };
     let crumbledTimers = {};
     let keys = {};
+    let jumpBuffer = 0;
     let lastSyncTime = 0;
     let sawAngle = 0;
     let animTick = 0;
-    let cameraX = 0;
+
+    // Dinamik Çok Oyunculu Kamera (Pozisyon + Zoom)
+    let camX = 0;
+    let camY = 0;
+    let camZoom = 1;
+
     let lastKnownPhase = "";
     let lastKnownRound = 0;
     let eziklerFlashTimer = 0;
 
-    // Parçacık ve Arka Plan Yıldızları
     let particles = [];
-    const stars = Array.from({ length: 55 }, () => ({
-      x: Math.random() * 1400,
-      y: Math.random() * 340,
-      r: Math.random() * 1.8 + 0.5,
-      phase: Math.random() * Math.PI * 2
-    }));
+    const clouds = [
+      { x: 120, y: 65, scale: 1.1, speed: 0.18 },
+      { x: 430, y: 45, scale: 0.85, speed: 0.12 },
+      { x: 760, y: 85, scale: 1.25, speed: 0.22 },
+      { x: 1120, y: 55, scale: 0.95, speed: 0.15 }
+    ];
 
     let me = {
       x: START_POS.x, y: START_POS.y,
-      vx: 0, vy: 0, w: 26, h: 32,
+      vx: 0, vy: 0, w: 28, h: 32,
       facing: 1,
       grounded: false, coyote: 0,
+      wallDir: 0, wallCoyote: 0, lastWallDir: 0, wallJumpLock: 0,
       alive: true, finished: false,
       placedThisRound: false
     };
 
     window.addEventListener("DOMContentLoaded", () => {
-      const savedNick = localStorage.getItem("trap_race_nick");
-      if (savedNick) {
-        myName = savedNick;
-        document.getElementById("nickInput").value = savedNick;
-      } else {
-        myName = "Oyuncu" + Math.floor(10 + Math.random() * 89);
-        document.getElementById("nickInput").value = myName;
-      }
+      const savedAnimal = localStorage.getItem("uch_animal");
+      if (savedAnimal && ANIMALS[savedAnimal]) myAnimal = savedAnimal;
+      renderMenuAnimalGrid();
     });
 
-    function onMenuNickInput() {
-      const val = document.getElementById("nickInput").value.trim();
-      if (val) {
-        myName = val;
-        localStorage.setItem("trap_race_nick", myName);
-      }
+    function selectMenuAnimal(key) {
+      myAnimal = key;
+      localStorage.setItem("uch_animal", key);
+      renderMenuAnimalGrid();
     }
 
-    function getNick() {
-      const val = document.getElementById("nickInput").value.trim();
-      myName = val || myName || ("Oyuncu" + Math.floor(10 + Math.random() * 89));
-      document.getElementById("nickInput").value = myName;
-      localStorage.setItem("trap_race_nick", myName);
-      return myName;
+    function renderMenuAnimalGrid() {
+      const grid = document.getElementById("menuAnimalGrid");
+      grid.innerHTML = ANIMAL_KEYS.map(k => {
+        const a = ANIMALS[k];
+        const sel = k === myAnimal ? "selected" : "";
+        return `<div class="animal-btn ${sel}" onclick="selectMenuAnimal('${k}')">
+          <span style="font-size:28px;">${a.emoji}</span>
+          <span style="font-size:12px; font-weight:800;">${a.label}</span>
+        </div>`;
+      }).join("");
     }
-
-    // ==================== İSİM DEĞİŞTİRME ====================
-    function openRenameModal() {
-      document.getElementById("renameInput").value = myName;
-      document.getElementById("renameOverlay").classList.remove("hidden");
-      setTimeout(() => document.getElementById("renameInput").focus(), 50);
-    }
-
-    function closeRenameModal() {
-      document.getElementById("renameOverlay").classList.add("hidden");
-    }
-
-    function confirmRename() {
-      const val = document.getElementById("renameInput").value.trim();
-      if (!val) return;
-      myName = val.slice(0, 12);
-      localStorage.setItem("trap_race_nick", myName);
-      document.getElementById("nickInput").value = myName;
-      closeRenameModal();
-
-      if (roomState && roomState.players && roomState.players[myId]) {
-        roomState.players[myId].name = myName;
-        updateScoreboardUI();
-        if (isHost && !isOffline) {
-          broadcastState();
-        } else if (!isHost && !isOffline) {
-          sendToHost({ type: "rename", name: myName });
-        }
-      }
-    }
-
-    document.getElementById("renameInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") confirmRename();
-    });
 
     function setMenuStatus(msg) {
       document.getElementById("menuStatus").textContent = msg;
@@ -611,7 +583,7 @@
       let connected = false;
 
       const client = mqtt.connect(url, {
-        clientId: "tr_" + Math.random().toString(16).slice(2, 10),
+        clientId: "uch_" + Math.random().toString(16).slice(2, 10),
         clean: true,
         connectTimeout: 4000,
         reconnectPeriod: 2000,
@@ -654,7 +626,6 @@
 
     // ==================== ODA KURMA (HOST) ====================
     function createRoom(maxPlayers) {
-      getNick();
       cleanupNetwork();
       isOffline = false;
       isHost = true;
@@ -694,11 +665,12 @@
           players: {
             [myId]: {
               id: myId,
-              name: myName,
-              color: PLAYER_COLORS[0],
+              animal: myAnimal,
               score: 0,
               x: START_POS.x,
               y: START_POS.y,
+              facing: 1,
+              wallDir: 0,
               alive: true,
               finished: false,
               finishTime: 0,
@@ -723,7 +695,6 @@
         return;
       }
 
-      getNick();
       cleanupNetwork();
       isOffline = false;
       isHost = false;
@@ -770,7 +741,7 @@
           } catch (e) {}
         });
 
-        sendToHost({ type: "join", name: myName });
+        sendToHost({ type: "join", animal: myAnimal });
         let tries = 0;
         joinRetryTimer = setInterval(() => {
           if (joinedConfirmed) {
@@ -785,7 +756,7 @@
             cleanupNetwork();
             return;
           }
-          sendToHost({ type: "join", name: myName });
+          sendToHost({ type: "join", animal: myAnimal });
         }, 1200);
       });
     }
@@ -801,13 +772,12 @@
       remotePlayers = {};
       document.getElementById("buildBar").classList.add("hidden");
       document.getElementById("crateOverlay").classList.add("hidden");
-      document.getElementById("scoreboard").innerHTML = `<span style="color:#4ade80; font-size:13px; font-weight:700;">Oyun Hazır • Mod Seçin</span>`;
+      document.getElementById("scoreboard").innerHTML = `<span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>`;
       showOverlay("menuOverlay");
     }
 
     // ==================== TEK KİŞİLİK TEST MODU ====================
     function startOfflineTest(mapMode = 3) {
-      getNick();
       cleanupNetwork();
       isOffline = true;
       isHost = true;
@@ -821,7 +791,7 @@
         nobodyFinished: false,
         objects: {},
         players: {
-          [myId]: { id: myId, name: myName, color: PLAYER_COLORS[0], score: 0, alive: true, finished: false, placed: false }
+          [myId]: { id: myId, animal: myAnimal, score: 0, alive: true, finished: false, placed: false }
         }
       };
       showOverlay(null);
@@ -850,16 +820,20 @@
           return;
         }
 
-        const usedColors = Object.values(roomState.players).map(p => p.color);
-        const color = PLAYER_COLORS.find(c => !usedColors.includes(c)) || PLAYER_COLORS[count % 4];
+        const usedAnimals = Object.values(roomState.players).map(p => p.animal);
+        const preferred = ANIMALS[msg.animal] ? msg.animal : "chicken";
+        const assignedAnimal = !usedAnimals.includes(preferred)
+          ? preferred
+          : (ANIMAL_KEYS.find(k => !usedAnimals.includes(k)) || ANIMAL_KEYS[count % 4]);
 
         roomState.players[pid] = {
           id: pid,
-          name: String(msg.name || "Oyuncu").slice(0, 12),
-          color: color,
+          animal: assignedAnimal,
           score: 0,
           x: START_POS.x,
           y: START_POS.y,
+          facing: 1,
+          wallDir: 0,
           alive: true,
           finished: false,
           finishTime: 0,
@@ -869,10 +843,13 @@
         };
         broadcastState();
       }
-      else if (msg.type === "rename") {
-        if (roomState.players[pid] && msg.name) {
-          roomState.players[pid].name = String(msg.name).slice(0, 12);
-          broadcastState();
+      else if (msg.type === "switch_animal") {
+        if (roomState.phase === "lobby" && roomState.players[pid] && ANIMALS[msg.animal]) {
+          const used = Object.values(roomState.players).some(p => p.id !== pid && p.animal === msg.animal);
+          if (!used) {
+            roomState.players[pid].animal = msg.animal;
+            broadcastState();
+          }
         }
       }
       else if (msg.type === "leave") {
@@ -890,7 +867,7 @@
         if (!ITEM_TYPES[itemType] || !isCellValidForBuild(gx, gy)) return;
 
         const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
-        roomState.objects[objId] = { gx, gy, type: itemType, ownerId: pid, ownerName: p.name };
+        roomState.objects[objId] = { gx, gy, type: itemType, ownerId: pid };
         p.placed = true;
         broadcastState();
         checkHostTransitions();
@@ -901,6 +878,7 @@
           p.x = msg.x;
           p.y = msg.y;
           p.facing = msg.facing || 1;
+          p.wallDir = msg.wallDir || 0;
         }
       }
       else if (msg.type === "died") {
@@ -920,6 +898,21 @@
           broadcastState();
           checkHostTransitions();
         }
+      }
+    }
+
+    function requestSwitchAnimal(animalKey) {
+      if (!roomState || roomState.phase !== "lobby") return;
+      myAnimal = animalKey;
+      localStorage.setItem("uch_animal", animalKey);
+      if (isHost) {
+        const used = Object.values(roomState.players).some(p => p.id !== myId && p.animal === animalKey);
+        if (!used && roomState.players[myId]) {
+          roomState.players[myId].animal = animalKey;
+          broadcastState();
+        }
+      } else {
+        sendToHost({ type: "switch_animal", animal: animalKey });
       }
     }
 
@@ -955,6 +948,10 @@
       const players = roomState.players || {};
       const pIds = Object.keys(players);
 
+      if (players[myId]) {
+        myAnimal = players[myId].animal;
+      }
+
       pIds.forEach(pid => {
         if (pid !== myId) {
           if (!remotePlayers[pid]) {
@@ -983,15 +980,31 @@
         document.getElementById("lobbyTitle").textContent =
           `${roomState.maxPlayers} Kişilik Oda (${pIds.length}/${roomState.maxPlayers})`;
         document.getElementById("lobbyMapDesc").textContent =
-          `Harita Modu: ${cfg.label} • Arkadaşlarına yukarıdaki 4 haneli kodu ver.`;
+          `${cfg.label} • Kodu arkadaşlarına ver veya aşağıdan hayvanını değiştir:`;
 
-        document.getElementById("lobbyPlayerList").innerHTML = pIds.map(pid => {
+        const usedAnimals = pIds.map(id => players[id].animal);
+        const switchBarHtml = `<div class="animal-grid" style="margin-bottom:4px;">` +
+          ANIMAL_KEYS.map(k => {
+            const a = ANIMALS[k];
+            const isMine = (players[myId]?.animal === k);
+            const isTaken = !isMine && usedAnimals.includes(k);
+            return `<div class="animal-btn ${isMine ? "selected" : ""} ${isTaken ? "taken" : ""}"
+                         onclick="${isTaken ? "" : `requestSwitchAnimal('${k}')`}">
+              <span style="font-size:24px;">${a.emoji}</span>
+              <span style="font-size:11px; font-weight:700;">${a.label}</span>
+            </div>`;
+          }).join("") + `</div>`;
+
+        const listHtml = pIds.map(pid => {
           const p = players[pid];
-          return `<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:#0f172a; border-radius:6px;">
-            <span><span class="dot" style="background:${p.color}; margin-right:8px;"></span><b>${p.name}</b></span>
+          const a = ANIMALS[p.animal] || ANIMALS.chicken;
+          return `<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:#0f172a; border-radius:6px; border-left:4px solid ${a.badgeColor};">
+            <span><span style="font-size:18px; margin-right:6px;">${a.emoji}</span><b>${a.label}</b> ${pid === myId ? "(Sen)" : ""}</span>
             <span style="font-size:12px; color:#94a3b8;">${pid === roomState.hostId ? "Kurucu" : "Hazır"}</span>
           </div>`;
         }).join("");
+
+        document.getElementById("lobbyPlayerList").innerHTML = switchBarHtml + listHtml;
 
         const startBtn = document.getElementById("startGameBtn");
         const soloBtn = document.getElementById("soloStartBtn");
@@ -1062,10 +1075,12 @@
 
     function startRacePhaseHost() {
       roomState.phase = "race";
-      roomState.phaseEndTime = Date.now() + (roomState.maxPlayers === 4 ? 38000 : 28000);
+      roomState.phaseEndTime = Date.now() + (roomState.maxPlayers === 4 ? 40000 : 30000);
       Object.values(roomState.players).forEach(p => {
         p.x = START_POS.x;
         p.y = START_POS.y;
+        p.facing = 1;
+        p.wallDir = 0;
         p.alive = true;
         p.finished = false;
         p.finishTime = 0;
@@ -1143,7 +1158,6 @@
       me.placedThisRound = false;
       selectedItemKey = null;
       crateRevealed = false;
-      cameraX = 0;
 
       const allKeys = Object.keys(ITEM_TYPES);
       buildChoices = allKeys.sort(() => 0.5 - Math.random()).slice(0, 3);
@@ -1209,18 +1223,16 @@
       }
 
       const item = ITEM_TYPES[selectedItemKey];
-      const scrollHint = (roomState?.maxPlayers === 4) ? ` • <span style="color:#38bdf8;">Haritayı kaydırmak için A/D kullan</span>` : "";
       bar.innerHTML = `
         <span style="font-size:22px;">${item.icon}</span>
         <span style="font-weight:800; color:${item.color};">${item.name}</span>
-        <span style="font-size:12px; color:#cbd5e1;">Haritada bir kareye tıkla (Kalan Hak: <b>1</b>)${scrollHint}</span>
+        <span style="font-size:12px; color:#cbd5e1;">Haritada bir kareye tıkla (Kalan Hak: <b>1</b>)</span>
       `;
     }
 
     function isCellValidForBuild(gx, gy) {
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
       if (gx < 0 || gx >= cfg.cols || gy < 0 || gy >= ROWS) return false;
-      // Başlangıç ve Bitiş koruması
       if (gx <= 3 && gy >= 8 && gy <= 11) return false;
       if (gx >= cfg.cols - 4 && gy >= 4 && gy <= 7) return false;
       if (cfg.staticBlocks.some(b => b.gx === gx && b.gy === gy)) return false;
@@ -1248,14 +1260,14 @@
 
       if (isOffline) {
         const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
-        roomState.objects[objId] = { gx, gy, type: selectedItemKey, ownerId: myId, ownerName: myName };
+        roomState.objects[objId] = { gx, gy, type: selectedItemKey, ownerId: myId };
         me.placedThisRound = true;
         renderBuildBar();
       } else if (isHost) {
         me.placedThisRound = true;
         renderBuildBar();
         const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
-        roomState.objects[objId] = { gx, gy, type: selectedItemKey, ownerId: myId, ownerName: myName };
+        roomState.objects[objId] = { gx, gy, type: selectedItemKey, ownerId: myId };
         roomState.players[myId].placed = true;
         broadcastState();
         checkHostTransitions();
@@ -1266,7 +1278,7 @@
       }
     });
 
-    // ==================== YARIŞ FAZI VE FİZİK ====================
+    // ==================== YARIŞ FAZI & DUVARA TUTUNMALI FİZİK ====================
     function startOfflineRace() {
       roomState.phase = "race";
       roomState.phaseEndTime = Date.now() + 60000;
@@ -1281,14 +1293,22 @@
       me.vx = 0;
       me.vy = 0;
       me.facing = 1;
+      me.grounded = false;
+      me.coyote = 0;
+      me.wallDir = 0;
+      me.wallCoyote = 0;
+      me.wallJumpLock = 0;
       me.alive = true;
       me.finished = false;
       crumbledTimers = {};
-      cameraX = 0;
     }
 
     window.addEventListener("keydown", (e) => {
-      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (!keys[e.code]) {
+        if (["KeyW", "ArrowUp", "Space"].includes(e.code)) {
+          jumpBuffer = 7; // Anlık zıplama tamponu (yer ve duvar zıplaması için)
+        }
+      }
       keys[e.code] = true;
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
         e.preventDefault();
@@ -1302,7 +1322,7 @@
           x, y,
           vx: (Math.random() - 0.5) * 6,
           vy: (Math.random() - 0.8) * 6,
-          life: 24 + Math.random() * 14,
+          life: 22 + Math.random() * 14,
           color,
           size: 3 + Math.random() * 3
         });
@@ -1350,36 +1370,109 @@
       return (Date.now() % 2800) < 1300;
     }
 
+    // ==================== DİNAMİK ÇOK OYUNCULU KAMERA ====================
+    function updateCamera() {
+      const cfg = getMapConfig(roomState?.maxPlayers || 3);
+      const worldH = 520;
+
+      let targetZoom = 1;
+      let targetCamX = 0;
+      let targetCamY = 0;
+
+      if (roomState?.phase === "build") {
+        // İnşa modunda tüm haritayı ekrana sığdır
+        targetZoom = Math.min(canvas.width / cfg.worldWidth, canvas.height / worldH);
+        const viewW = canvas.width / targetZoom;
+        const viewH = canvas.height / targetZoom;
+        targetCamX = (cfg.worldWidth - viewW) / 2;
+        targetCamY = (worldH - viewH) / 2;
+      } else if (roomState?.phase === "race") {
+        // Tüm aktif oyuncuları topla
+        const activePoints = [];
+        if (me.alive && !me.finished) {
+          activePoints.push({ x: me.x + me.w / 2, y: me.y + me.h / 2 });
+        }
+        Object.values(remotePlayers).forEach(rp => {
+          if (rp.data && rp.data.alive && !rp.data.finished) {
+            activePoints.push({ x: rp.x + me.w / 2, y: rp.y + me.h / 2 });
+          }
+        });
+
+        if (activePoints.length > 0) {
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          activePoints.forEach(pt => {
+            if (pt.x < minX) minX = pt.x;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.y > maxY) maxY = pt.y;
+          });
+
+          const padX = 190;
+          const padY = 140;
+          const boxW = Math.max(440, (maxX - minX) + padX * 2);
+          const boxH = Math.max(280, (maxY - minY) + padY * 2);
+
+          const zoomX = canvas.width / boxW;
+          const zoomY = canvas.height / boxH;
+          const minZoom = Math.min(canvas.width / cfg.worldWidth, 1);
+          const maxZoom = 1.15;
+
+          targetZoom = Math.max(minZoom, Math.min(maxZoom, Math.min(zoomX, zoomY)));
+
+          const viewW = canvas.width / targetZoom;
+          const viewH = canvas.height / targetZoom;
+          const midX = (minX + maxX) / 2;
+          const midY = (minY + maxY) / 2;
+
+          if (viewW >= cfg.worldWidth) {
+            targetCamX = (cfg.worldWidth - viewW) / 2;
+          } else {
+            targetCamX = Math.max(0, Math.min(cfg.worldWidth - viewW, midX - viewW / 2));
+          }
+
+          if (viewH >= worldH) {
+            targetCamY = (worldH - viewH) / 2;
+          } else {
+            targetCamY = Math.max(0, Math.min(worldH - viewH, midY - viewH / 2));
+          }
+        } else {
+          targetZoom = Math.min(canvas.width / cfg.worldWidth, 1);
+          targetCamX = (cfg.worldWidth - canvas.width / targetZoom) / 2;
+          targetCamY = (worldH - canvas.height / targetZoom) / 2;
+        }
+      } else {
+        targetZoom = Math.min(canvas.width / cfg.worldWidth, 1);
+        targetCamX = (cfg.worldWidth - canvas.width / targetZoom) / 2;
+        targetCamY = (worldH - canvas.height / targetZoom) / 2;
+      }
+
+      camX += (targetCamX - camX) * 0.12;
+      camY += (targetCamY - camY) * 0.12;
+      camZoom += (targetZoom - camZoom) * 0.12;
+    }
+
     function updatePhysics() {
       updateParticles();
       if (eziklerFlashTimer > 0) eziklerFlashTimer--;
+      if (jumpBuffer > 0) jumpBuffer--;
+      if (me.wallJumpLock > 0) me.wallJumpLock--;
+
+      updateCamera();
+
+      // Fare koordinatını kamera + zoom dönüşümüyle dünya karesine çevir
+      const worldMx = mouseCanvasPos.x / camZoom + camX;
+      const worldMy = mouseCanvasPos.y / camZoom + camY;
+      hoverGrid.gx = Math.floor(worldMx / TILE);
+      hoverGrid.gy = Math.floor(worldMy / TILE);
 
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
-
-      // Kamera Konumu Güncelleme
-      if (cfg.worldWidth <= canvas.width) {
-        cameraX = -(canvas.width - cfg.worldWidth) / 2;
-      } else if (roomState?.phase === "build") {
-        if (keys["KeyA"] || keys["ArrowLeft"] || mouseCanvasPos.x < 70) cameraX -= 7;
-        if (keys["KeyD"] || keys["ArrowRight"] || mouseCanvasPos.x > canvas.width - 70) cameraX += 7;
-        cameraX = Math.max(0, Math.min(cfg.worldWidth - canvas.width, cameraX));
-      } else if (roomState?.phase === "race") {
-        const targetCam = Math.max(0, Math.min(cfg.worldWidth - canvas.width, me.x - canvas.width * 0.38));
-        cameraX += (targetCam - cameraX) * 0.14;
-      } else {
-        cameraX = 0;
-      }
-
-      // Fare ızgara koordinatı
-      const worldMx = mouseCanvasPos.x + cameraX;
-      hoverGrid.gx = Math.floor(worldMx / TILE);
-      hoverGrid.gy = Math.floor(mouseCanvasPos.y / TILE);
 
       if (!roomState || roomState.phase !== "race") return;
       if (!me.alive || me.finished) return;
 
       const solids = getActiveSolids();
 
+      // Zemin kontrolü
       let onIce = false;
       const feetBox = { x: me.x + 2, y: me.y + me.h, w: me.w - 4, h: 3 };
       for (const s of solids) {
@@ -1392,24 +1485,28 @@
         }
       }
 
+      // Yatay Hareket (Duvar zıplaması kilidi yoksa kontrol oyuncu elinde)
       const moveLeft = keys["KeyA"] || keys["ArrowLeft"];
       const moveRight = keys["KeyD"] || keys["ArrowRight"];
       const maxSpeed = 4.6;
-      const accel = onIce ? 0.18 : 0.75;
+      const accel = onIce ? 0.18 : 0.78;
       const friction = onIce ? 0.97 : 0.78;
 
-      if (moveLeft) {
-        me.vx = Math.max(me.vx - accel, -maxSpeed);
-        me.facing = -1;
-      } else if (moveRight) {
-        me.vx = Math.min(me.vx + accel, maxSpeed);
-        me.facing = 1;
-      } else {
-        me.vx *= friction;
+      if (me.wallJumpLock === 0) {
+        if (moveLeft) {
+          me.vx = Math.max(me.vx - accel, -maxSpeed);
+          me.facing = -1;
+        } else if (moveRight) {
+          me.vx = Math.min(me.vx + accel, maxSpeed);
+          me.facing = 1;
+        } else {
+          me.vx *= friction;
+        }
       }
 
       if (Math.abs(me.vx) < 0.05) me.vx = 0;
 
+      // X Ekseni Hareket & Duvar Temas Kontrolü
       me.x += me.vx;
       if (me.x < 0) { me.x = 0; me.vx = 0; }
       if (me.x + me.w > cfg.worldWidth) { me.x = cfg.worldWidth - me.w; me.vx = 0; }
@@ -1422,20 +1519,77 @@
         }
       }
 
+      // Duvara Tutunma (Wall Cling) Algılama (Buz hariç tüm katı blokların yan yüzeyleri)
+      me.wallDir = 0;
+      if (!me.grounded) {
+        const leftProbe = { x: me.x - 2, y: me.y + 4, w: 3, h: me.h - 8 };
+        const rightProbe = { x: me.x + me.w - 1, y: me.y + 4, w: 3, h: me.h - 8 };
+        for (const s of solids) {
+          if (s.kind === "ice") continue; // Buz duvarına tutunulmaz
+          if (rectIntersect(leftProbe, s)) {
+            me.wallDir = -1;
+            break;
+          }
+          if (rectIntersect(rightProbe, s)) {
+            me.wallDir = 1;
+            break;
+          }
+        }
+      }
+
+      if (me.wallDir !== 0) {
+        me.wallCoyote = 8;
+        me.lastWallDir = me.wallDir;
+        me.facing = -me.wallDir; // Duvara sırtını dönük zıplamaya hazır
+      } else if (me.wallCoyote > 0) {
+        me.wallCoyote--;
+      }
+
+      // Yer Coyote Time
       if (me.grounded) me.coyote = 6;
       else if (me.coyote > 0) me.coyote--;
 
-      const jumpPressed = keys["KeyW"] || keys["ArrowUp"] || keys["Space"];
-      if (jumpPressed && me.coyote > 0) {
-        me.vy = -10.8;
-        me.grounded = false;
-        me.coyote = 0;
-        spawnParticles(me.x + me.w / 2, me.y + me.h, "#cbd5e1", 6);
+      // Zıplama & Duvar Zıplaması (Wall Jump)
+      if (jumpBuffer > 0) {
+        if (me.coyote > 0) {
+          // Normal yer zıplaması
+          me.vy = -10.8;
+          me.grounded = false;
+          me.coyote = 0;
+          jumpBuffer = 0;
+          spawnParticles(me.x + me.w / 2, me.y + me.h, "#f8fafc", 6);
+        } else if (me.wallCoyote > 0) {
+          // Duvar zıplaması!
+          const kickDir = -me.lastWallDir;
+          me.vy = -10.5;
+          me.vx = kickDir * 6.0;
+          me.facing = kickDir;
+          me.wallDir = 0;
+          me.wallCoyote = 0;
+          me.wallJumpLock = 9;
+          jumpBuffer = 0;
+          const wallEdgeX = kickDir > 0 ? me.x : me.x + me.w;
+          spawnParticles(wallEdgeX, me.y + me.h / 2, "#fef08a", 9);
+        }
       }
 
+      // Yerçekimi & Duvara Tutunarak Yavaş Kayma (Wall Slide)
       me.vy += 0.52;
-      if (me.vy > 13) me.vy = 13;
+      if (me.wallDir !== 0 && me.vy > 1.7) {
+        me.vy = 1.7; // Duvara tutunduğunda yavaşça kayar
+        if (Math.random() < 0.35) {
+          const slideX = me.wallDir < 0 ? me.x : me.x + me.w;
+          particles.push({
+            x: slideX, y: me.y + me.h - 4,
+            vx: -me.wallDir * 0.8, vy: -0.5,
+            life: 14, color: "#e2e8f0", size: 3
+          });
+        }
+      } else if (me.vy > 13) {
+        me.vy = 13;
+      }
 
+      // Y Ekseni Hareket & Çarpışma
       const wasGrounded = me.grounded;
       me.y += me.vy;
       me.grounded = false;
@@ -1444,11 +1598,13 @@
         if (rectIntersect(me, s)) {
           if (me.vy > 0) {
             if (!wasGrounded && me.vy > 4) {
-              spawnParticles(me.x + me.w / 2, s.y, "#94a3b8", 5);
+              spawnParticles(me.x + me.w / 2, s.y, "#cbd5e1", 5);
             }
             me.y = s.y - me.h;
             me.vy = 0;
             me.grounded = true;
+            me.wallDir = 0;
+            me.wallCoyote = 0;
           } else if (me.vy < 0) {
             me.y = s.y + s.h;
             me.vy = 0;
@@ -1456,6 +1612,7 @@
         }
       }
 
+      // Tuzak Etkileşimleri
       const objs = roomState.objects || {};
       const laserOn = isLaserActive();
       for (const o of Object.values(objs)) {
@@ -1490,11 +1647,13 @@
         }
       }
 
-      if (me.y > canvas.height - 16) {
+      // Aşağı Düşme Kontrolü (Lav yok, boşluğa düşen elenir)
+      if (me.y > 530) {
         killMe(null);
         return;
       }
 
+      // Bitiş Bayrağı
       if (rectIntersect(me, cfg.flagRect)) {
         me.finished = true;
         spawnParticles(cfg.flagRect.x + 12, cfg.flagRect.y + 30, "#4ade80", 24);
@@ -1516,6 +1675,7 @@
         return;
       }
 
+      // Konum Senkronizasyonu
       if (!isOffline && Date.now() - lastSyncTime > 50) {
         lastSyncTime = Date.now();
         if (isHost) {
@@ -1524,17 +1684,24 @@
             p.x = Math.round(me.x);
             p.y = Math.round(me.y);
             p.facing = me.facing;
+            p.wallDir = me.wallDir;
           }
         } else {
-          sendToHost({ type: "move", x: Math.round(me.x), y: Math.round(me.y), facing: me.facing });
+          sendToHost({
+            type: "move",
+            x: Math.round(me.x),
+            y: Math.round(me.y),
+            facing: me.facing,
+            wallDir: me.wallDir
+          });
         }
       }
     }
 
     function killMe(killerId) {
       me.alive = false;
-      const myColor = roomState?.players?.[myId]?.color || PLAYER_COLORS[0];
-      spawnParticles(me.x + me.w / 2, me.y + me.h / 2, myColor, 20);
+      const a = ANIMALS[myAnimal] || ANIMALS.chicken;
+      spawnParticles(me.x + me.w / 2, me.y + me.h / 2, a.color, 22);
 
       if (isOffline) {
         eziklerFlashTimer = 75;
@@ -1552,113 +1719,115 @@
       }
     }
 
-    // ==================== GÜZELLEŞTİRİLMİŞ HARİTA ÇİZİMİ ====================
+    // ==================== ULTIMATE CHICKEN HORSE TARZI ÇİZİM ====================
     function draw() {
-      animTick += 0.04;
+      animTick += 0.045;
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
 
-      // 1. Gece / Alacakaranlık Gökyüzü Gradyanı
+      // 1. Parlak Gökyüzü Gradyanı (Lavsız, açık hava)
       const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      skyGrad.addColorStop(0, "#090d16");
-      skyGrad.addColorStop(0.55, "#172038");
-      skyGrad.addColorStop(1, "#1e1b4b");
+      skyGrad.addColorStop(0, "#0284c7");
+      skyGrad.addColorStop(0.55, "#7dd3fc");
+      skyGrad.addColorStop(1, "#e0f2fe");
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 2. Parıldayan Yıldızlar
-      stars.forEach(st => {
-        const alpha = 0.35 + Math.sin(animTick * 1.5 + st.phase) * 0.35;
-        ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
-        const sx = ((st.x - cameraX * 0.15) % 1200 + 1200) % 1200;
-        ctx.beginPath();
-        ctx.arc(sx, st.y, st.r, 0, Math.PI * 2);
-        ctx.fill();
+      // 2. Güneş
+      ctx.fillStyle = "rgba(254, 240, 138, 0.35)";
+      ctx.beginPath(); ctx.arc(110, 80, 56, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath(); ctx.arc(110, 80, 36, 0, Math.PI * 2); ctx.fill();
+
+      // 3. Kayan Bulutlar
+      clouds.forEach(cl => {
+        cl.x += cl.speed;
+        if (cl.x > 1300) cl.x = -160;
+        drawCloud(cl.x - camX * 0.2, cl.y, cl.scale);
       });
 
-      // 3. Uzak Dağ Silüetleri (Parallax)
-      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      // 4. Uzak Çiftlik Tepeleri ve Ahır Silüeti
+      ctx.fillStyle = "#86efac";
       ctx.beginPath();
       ctx.moveTo(0, canvas.height);
-      for (let mx = -100; mx <= 1200; mx += 140) {
-        const peakH = 260 + Math.sin(mx * 0.02) * 65;
-        ctx.lineTo(mx - (cameraX * 0.25) % 140, peakH);
-        ctx.lineTo(mx + 70 - (cameraX * 0.25) % 140, peakH + 55);
+      for (let hx = -100; hx <= 1200; hx += 160) {
+        ctx.quadraticCurveTo(hx + 80 - (camX * 0.15) % 160, 390, hx + 160 - (camX * 0.15) % 160, 445);
       }
       ctx.lineTo(canvas.width, canvas.height);
       ctx.closePath();
       ctx.fill();
 
-      // Dünya Kamerasına Geçiş
+      // Dinamik Kamera + Zoom Dönüşümü
       ctx.save();
-      ctx.translate(-cameraX, 0);
+      ctx.scale(camZoom, camZoom);
+      ctx.translate(-camX, -camY);
 
       // İnşa Modu Izgarası
       if (roomState?.phase === "build") {
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
         ctx.lineWidth = 1;
         for (let c = 0; c <= cfg.cols; c++) {
-          ctx.beginPath(); ctx.moveTo(c * TILE, 0); ctx.lineTo(c * TILE, canvas.height); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(c * TILE, 0); ctx.lineTo(c * TILE, 520); ctx.stroke();
         }
         for (let r = 0; r <= ROWS; r++) {
           ctx.beginPath(); ctx.moveTo(0, r * TILE); ctx.lineTo(cfg.worldWidth, r * TILE); ctx.stroke();
         }
       }
 
-      // Başlangıç Kemeri
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(26, 336, 56, 64);
-      ctx.fillStyle = "#38bdf8";
-      ctx.font = "bold 11px sans-serif";
-      ctx.fillText("BAŞLANGIÇ", 24, 328);
+      // Başlangıç Çiftlik Çiti
+      ctx.fillStyle = "#92400e";
+      ctx.fillRect(22, 368, 6, 32);
+      ctx.fillRect(54, 368, 6, 32);
+      ctx.fillRect(86, 368, 6, 32);
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(16, 374, 82, 5);
+      ctx.fillRect(16, 386, 82, 5);
 
-      // Dalgalanan Bitiş Bayrağı ve Altın Direk
+      // Damalı Bitiş Bayrağı
       const flag = cfg.flagRect;
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(flag.x, flag.y, 6, flag.h);
       ctx.fillStyle = "#facc15";
-      ctx.fillRect(flag.x, flag.y, 5, flag.h);
-      ctx.beginPath();
-      ctx.arc(flag.x + 2.5, flag.y, 5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(flag.x + 3, flag.y, 6, 0, Math.PI * 2); ctx.fill();
 
-      const wave = Math.sin(animTick * 3) * 4;
-      ctx.fillStyle = "#22c55e";
-      ctx.beginPath();
-      ctx.moveTo(flag.x + 5, flag.y + 2);
-      ctx.quadraticCurveTo(flag.x + 22, flag.y + 8 + wave, flag.x + 38, flag.y + 15);
-      ctx.quadraticCurveTo(flag.x + 22, flag.y + 22 - wave, flag.x + 5, flag.y + 28);
-      ctx.fill();
+      const wave = Math.sin(animTick * 3) * 3;
+      const fw = 36, fh = 24;
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 4; col++) {
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#ef4444" : "#ffffff";
+          ctx.fillRect(
+            flag.x + 6 + col * (fw / 4),
+            flag.y + 2 + row * (fh / 3) + (col * wave) / 4,
+            fw / 4,
+            fh / 3
+          );
+        }
+      }
 
-      ctx.fillStyle = "#4ade80";
-      ctx.font = "bold 11px sans-serif";
-      ctx.fillText("BİTİŞ", flag.x - 4, flag.y - 8);
-
-      // Sabit Çimenli Taş Bloklar
+      // Sabit Çimenli Toprak/Ahşap Platformlar
       const topSet = new Set(cfg.staticBlocks.map(b => `${b.gx},${b.gy}`));
       cfg.staticBlocks.forEach(b => {
         const x = b.gx * TILE;
         const y = b.gy * TILE;
         const hasBlockAbove = topSet.has(`${b.gx},${b.gy - 1}`);
 
-        // Taş Gövde
-        ctx.fillStyle = "#334155";
+        ctx.fillStyle = "#78350f";
         ctx.fillRect(x, y, TILE, TILE);
-        ctx.fillStyle = "#1e293b";
+        ctx.fillStyle = "#92400e";
         ctx.fillRect(x + 4, y + 12, 14, 10);
         ctx.fillRect(x + 22, y + 24, 14, 10);
-        ctx.strokeStyle = "#475569";
+        ctx.strokeStyle = "#451a03";
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
 
-        // Üst Çimen Katmanı
         if (!hasBlockAbove) {
           ctx.fillStyle = "#22c55e";
-          ctx.fillRect(x, y, TILE, 8);
-          ctx.fillStyle = "#16a34a";
-          ctx.fillRect(x, y + 6, TILE, 3);
+          ctx.fillRect(x, y, TILE, 9);
+          ctx.fillStyle = "#15803d";
+          ctx.fillRect(x, y + 7, TILE, 3);
         }
       });
 
-      // Oyuncuların Koyduğu Tuzak ve Bloklar
+      // Yerleştirilen Tuzaklar ve Bloklar
       sawAngle += 0.16;
       const laserOn = isLaserActive();
       const objs = roomState?.objects || {};
@@ -1668,27 +1837,30 @@
         const key = `${o.gx},${o.gy}`;
 
         if (o.type === "block") {
-          ctx.fillStyle = "#64748b";
+          // Ahşap Kasa (Duvar zıplamasına uygun)
+          ctx.fillStyle = "#d97706";
           ctx.fillRect(x, y, TILE, TILE);
-          ctx.strokeStyle = "#cbd5e1";
+          ctx.fillStyle = "#b45309";
+          ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
+          ctx.strokeStyle = "#fef3c7";
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
           ctx.beginPath();
           ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + TILE - 4, y + TILE - 4);
           ctx.stroke();
         } else if (o.type === "ice") {
-          ctx.fillStyle = "#22d3ee";
+          ctx.fillStyle = "#38bdf8";
           ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "rgba(255,255,255,0.55)";
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
           ctx.fillRect(x + 5, y + 5, 18, 5);
           ctx.fillRect(x + 12, y + 14, 14, 4);
-          ctx.strokeStyle = "#a5f3fc";
+          ctx.strokeStyle = "#e0f2fe";
           ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
         } else if (o.type === "crumble") {
           const bt = crumbledTimers[key];
           if (!bt || Date.now() < bt) {
             const shake = bt ? (Math.random() - 0.5) * 5 : 0;
-            ctx.fillStyle = bt ? "#f59e0b" : "#b45309";
+            ctx.fillStyle = bt ? "#f59e0b" : "#a16207";
             ctx.fillRect(x + shake, y, TILE, TILE);
             ctx.strokeStyle = "#fef3c7";
             ctx.lineWidth = 1.5;
@@ -1701,17 +1873,17 @@
         } else if (o.type === "bounce") {
           ctx.fillStyle = "#475569";
           ctx.fillRect(x + 6, y + 32, TILE - 12, 8);
-          ctx.strokeStyle = "#cbd5e1";
+          ctx.strokeStyle = "#f8fafc";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(x + 12, y + 32); ctx.lineTo(x + 28, y + 26); ctx.lineTo(x + 12, y + 20);
           ctx.stroke();
-          ctx.fillStyle = "#c084fc";
+          ctx.fillStyle = "#a855f7";
           ctx.beginPath();
           ctx.roundRect(x + 3, y + 15, TILE - 6, 8, 4);
           ctx.fill();
         } else if (o.type === "spike") {
-          ctx.fillStyle = "#475569";
+          ctx.fillStyle = "#334155";
           ctx.fillRect(x + 2, y + TILE - 5, TILE - 4, 5);
           for (let i = 0; i < 3; i++) {
             const sx = x + 4 + i * 11;
@@ -1720,12 +1892,6 @@
             ctx.moveTo(sx, y + TILE - 4);
             ctx.lineTo(sx + 5, y + 10);
             ctx.lineTo(sx + 10, y + TILE - 4);
-            ctx.fill();
-            ctx.fillStyle = "#fca5a5";
-            ctx.beginPath();
-            ctx.moveTo(sx + 5, y + 10);
-            ctx.lineTo(sx + 7, y + TILE - 4);
-            ctx.lineTo(sx + 5, y + TILE - 4);
             ctx.fill();
           }
         } else if (o.type === "saw") {
@@ -1742,22 +1908,19 @@
           }
           ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = "#ef4444";
-          ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#0f172a";
-          ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         } else if (o.type === "laser") {
-          // Lazer Tabanı
-          ctx.fillStyle = "#334155";
+          ctx.fillStyle = "#1e293b";
           ctx.fillRect(x + 4, y + 14, TILE - 8, TILE - 14);
           ctx.fillStyle = laserOn ? "#fb7185" : "#64748b";
           ctx.fillRect(x + 12, y + 8, 16, 8);
           if (laserOn) {
             const beamTop = Math.max(0, y - 3 * TILE);
-            ctx.fillStyle = "rgba(244, 63, 94, 0.35)";
+            ctx.fillStyle = "rgba(244, 63, 94, 0.45)";
             ctx.fillRect(x + 10, beamTop, 20, y + 8 - beamTop);
-            ctx.fillStyle = "#ffe4e6";
+            ctx.fillStyle = "#fff1f2";
             ctx.fillRect(x + 17, beamTop, 6, y + 8 - beamTop);
           }
         }
@@ -1768,26 +1931,31 @@
         const { gx, gy } = hoverGrid;
         if (gx >= 0 && gx < cfg.cols && gy >= 0 && gy < ROWS) {
           const valid = isCellValidForBuild(gx, gy);
-          ctx.fillStyle = valid ? "rgba(74, 222, 128, 0.35)" : "rgba(239, 68, 68, 0.35)";
+          ctx.fillStyle = valid ? "rgba(34, 197, 94, 0.4)" : "rgba(239, 68, 68, 0.4)";
           ctx.fillRect(gx * TILE, gy * TILE, TILE, TILE);
-          ctx.strokeStyle = valid ? "#4ade80" : "#ef4444";
+          ctx.strokeStyle = valid ? "#16a34a" : "#dc2626";
           ctx.lineWidth = 2;
           ctx.strokeRect(gx * TILE, gy * TILE, TILE, TILE);
         }
       }
 
-      // Oyuncular
+      // Hayvan Karakterleri (İsim etiketi yok)
       if (roomState?.phase === "race") {
         Object.values(remotePlayers).forEach(rp => {
           if (!rp.data || !rp.data.alive) return;
           rp.x += (rp.targetX - rp.x) * 0.35;
           rp.y += (rp.targetY - rp.y) * 0.35;
-          drawCharacter(rp.x, rp.y, rp.data.color, rp.data.name, rp.data.finished, rp.data.facing || 1);
+          drawAnimalCharacter(
+            rp.x, rp.y,
+            rp.data.animal || "horse",
+            rp.data.facing || 1,
+            rp.data.wallDir || 0,
+            rp.data.finished
+          );
         });
 
         if (me.alive) {
-          const myColor = roomState?.players?.[myId]?.color || PLAYER_COLORS[0];
-          drawCharacter(me.x, me.y, myColor, myName, me.finished, me.facing);
+          drawAnimalCharacter(me.x, me.y, myAnimal, me.facing, me.wallDir, me.finished);
         }
       }
 
@@ -1799,26 +1967,11 @@
       });
       ctx.globalAlpha = 1;
 
-      // Alt Animasyonlu Lav Zemini
-      const lavaGrad = ctx.createLinearGradient(0, canvas.height - 20, 0, canvas.height);
-      lavaGrad.addColorStop(0, "rgba(249, 115, 22, 0.45)");
-      lavaGrad.addColorStop(1, "rgba(220, 38, 38, 0.9)");
-      ctx.fillStyle = lavaGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, canvas.height);
-      for (let lx = 0; lx <= cfg.worldWidth + 40; lx += 40) {
-        const ly = canvas.height - 14 + Math.sin(animTick * 2.5 + lx * 0.04) * 3;
-        ctx.lineTo(lx, ly);
-      }
-      ctx.lineTo(cfg.worldWidth, canvas.height);
-      ctx.closePath();
-      ctx.fill();
-
       ctx.restore();
 
-      // Test Modunda Ölünce "EZİKLER!" Yazısı
+      // Test Modunda Ölünce "EZİKLER!" Uyarısı
       if (eziklerFlashTimer > 0) {
-        ctx.fillStyle = "rgba(153, 27, 27, 0.9)";
+        ctx.fillStyle = "rgba(153, 27, 27, 0.92)";
         ctx.beginPath();
         ctx.roundRect(canvas.width / 2 - 170, 90, 340, 74, 14);
         ctx.fill();
@@ -1839,34 +1992,189 @@
       updatePhaseHeader();
     }
 
-    function drawCharacter(x, y, color, name, finished, facing) {
-      ctx.globalAlpha = finished ? 0.55 : 1;
-      ctx.fillStyle = color;
+    function drawCloud(x, y, s) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       ctx.beginPath();
-      ctx.roundRect(x, y, me.w, me.h, 7);
+      ctx.arc(x, y, 20 * s, 0, Math.PI * 2);
+      ctx.arc(x + 18 * s, y - 6 * s, 24 * s, 0, Math.PI * 2);
+      ctx.arc(x + 40 * s, y, 18 * s, 0, Math.PI * 2);
       ctx.fill();
+    }
 
-      // Alın Bandı
-      ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
-      ctx.fillRect(x, y + 4, me.w, 4);
+    // ==================== ÖZEL HAYVAN ÇİZİMLERİ (TAVUK, AT, KOYUN, RAKUN) ====================
+    function drawAnimalCharacter(x, y, animalType, facing, wallDir, finished) {
+      ctx.save();
+      ctx.globalAlpha = finished ? 0.55 : 1;
 
-      // Bakış Yönüne Göre Gözler
-      ctx.fillStyle = "#0f172a";
-      if (facing >= 0) {
-        ctx.fillRect(x + 14, y + 10, 4, 5);
-        ctx.fillRect(x + 20, y + 10, 4, 5);
+      const cx = x + me.w / 2;
+      const cy = y + me.h / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(facing, 1); // Bakış yönüne çevir
+
+      const w = me.w;
+      const h = me.h;
+
+      if (animalType === "chicken") {
+        // Kuyruk tüyleri
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(-w / 2, 2);
+        ctx.lineTo(-w / 2 - 6, -5);
+        ctx.lineTo(-w / 2 - 3, 6);
+        ctx.fill();
+
+        // Gövde
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2 + 4, w, h - 6, 9);
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Kırmızı İbik (Tepede)
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(-2, -h / 2 + 3, 4, 0, Math.PI * 2);
+        ctx.arc(4, -h / 2 + 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Turuncu Gaga
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - 1, -4);
+        ctx.lineTo(w / 2 + 8, 0);
+        ctx.lineTo(w / 2 - 1, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Kırmızı Sakal
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath(); ctx.arc(w / 2 - 2, 6, 3, 0, Math.PI * 2); ctx.fill();
+
+        // Kanat (Duvara tutunurken kalkar)
+        ctx.fillStyle = "#f1f5f9";
+        ctx.beginPath();
+        ctx.ellipse(-2, wallDir !== 0 ? -1 : 3, 6, 4, wallDir !== 0 ? -0.5 : 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.stroke();
+
+        // Göz
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(7, -5, 2.3, 0, Math.PI * 2); ctx.fill();
+
+        // Turuncu Ayaklar
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(-5, h / 2 - 3, 3, 4);
+        ctx.fillRect(4, h / 2 - 3, 3, 4);
+
+      } else if (animalType === "horse") {
+        // Koyu Yele
+        ctx.fillStyle = "#451a03";
+        ctx.beginPath();
+        ctx.roundRect(-w / 2 - 3, -h / 2 + 2, 8, h - 8, 4);
+        ctx.fill();
+
+        // Kulaklar
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath();
+        ctx.moveTo(-2, -h / 2 + 4); ctx.lineTo(0, -h / 2 - 4); ctx.lineTo(4, -h / 2 + 4);
+        ctx.fill();
+
+        // Kahverengi Gövde
+        ctx.fillStyle = "#b45309";
+        ctx.beginPath();
+        ctx.roundRect(-w / 2 + 1, -h / 2 + 3, w - 2, h - 5, 7);
+        ctx.fill();
+
+        // Açık Kahve Burun/Ağız
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath();
+        ctx.roundRect(3, -3, w / 2 - 1, 10, 4);
+        ctx.fill();
+
+        // Burun Deliği & Göz
+        ctx.fillStyle = "#451a03";
+        ctx.fillRect(w / 2 - 3, 0, 2, 2);
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(6, -6, 2.3, 0, Math.PI * 2); ctx.fill();
+
+        // Toynaklar
+        ctx.fillStyle = "#1c1917";
+        ctx.fillRect(-7, h / 2 - 3, 5, 4);
+        ctx.fillRect(4, h / 2 - 3, 5, 4);
+
+      } else if (animalType === "sheep") {
+        // Kabarık Yün Gövde
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2 + 2, w, h - 5, 11);
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Koyu Gri Yüz
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.roundRect(1, -h / 2 + 6, w / 2, h - 13, 6);
+        ctx.fill();
+
+        // Yana Sarkık Kulak
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.ellipse(-1, -4, 4, 2.5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gözler
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(8, -4, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(8.6, -4, 1.3, 0, Math.PI * 2); ctx.fill();
+
+        // Siyah Bacaklar
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(-7, h / 2 - 3, 4, 4);
+        ctx.fillRect(4, h / 2 - 3, 4, 4);
+
       } else {
-        ctx.fillRect(x + 2, y + 10, 4, 5);
-        ctx.fillRect(x + 8, y + 10, 4, 5);
+        // RAKUN (raccoon)
+        // Çizgili Kuyruk
+        ctx.fillStyle = "#475569";
+        ctx.beginPath();
+        ctx.ellipse(-w / 2 - 4, 5, 7, 4, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sivri Kulaklar
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.moveTo(-4, -h / 2 + 4); ctx.lineTo(-2, -h / 2 - 3); ctx.lineTo(2, -h / 2 + 4);
+        ctx.moveTo(4, -h / 2 + 4); ctx.lineTo(7, -h / 2 - 3); ctx.lineTo(10, -h / 2 + 4);
+        ctx.fill();
+
+        // Gri Gövde
+        ctx.fillStyle = "#64748b";
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2 + 3, w, h - 5, 8);
+        ctx.fill();
+
+        // Siyah Haydut Maskesi
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.roundRect(1, -h / 2 + 6, w / 2, 7, 3);
+        ctx.fill();
+
+        // Parlak Göz
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath(); ctx.arc(8, -6, 2.1, 0, Math.PI * 2); ctx.fill();
+
+        // Küçük Siyah Burun
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(w / 2, 0, 2.2, 0, Math.PI * 2); ctx.fill();
       }
 
-      // İsim Etiketi
-      ctx.fillStyle = "#f8fafc";
-      ctx.font = "bold 11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(name, x + me.w / 2, y - 7);
-      ctx.textAlign = "left";
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     function updatePhaseHeader() {
@@ -1895,13 +2203,16 @@
       const sb = document.getElementById("scoreboard");
       if (!roomState || !roomState.players) return;
       const list = Object.values(roomState.players).sort((a, b) => (b.score || 0) - (a.score || 0));
-      sb.innerHTML = list.map(p => `
-        <div class="player-badge" style="border-color:${p.color};">
-          <span class="dot" style="background:${p.color};"></span>
-          <span>${p.name}:</span>
-          <span style="color:#facc15;">${p.score || 0}p</span>
-        </div>
-      `).join("");
+      sb.innerHTML = list.map(p => {
+        const a = ANIMALS[p.animal] || ANIMALS.chicken;
+        return `
+          <div class="player-badge" style="border-color:${a.badgeColor};">
+            <span style="font-size:16px;">${a.emoji}</span>
+            <span>${a.label}:</span>
+            <span style="color:#facc15;">${p.score || 0}p</span>
+          </div>
+        `;
+      }).join("");
     }
 
     function showRoundSummary(isFinal) {
@@ -1917,22 +2228,26 @@
 
       if (isFinal) {
         const topScore = players[0]?.score || 0;
+        const champ = ANIMALS[players[0]?.animal] || ANIMALS.chicken;
         document.getElementById("roundTitle").textContent = topScore === 0
           ? "Kimse Puan Alamadı!"
-          : `🏆 Şampiyon: ${players[0]?.name || ""}!`;
+          : `🏆 Şampiyon: ${champ.emoji} ${champ.label}!`;
       } else {
         document.getElementById("roundTitle").textContent = `Tur ${roomState.round} Tamamlandı!`;
       }
 
-      document.getElementById("roundSummary").innerHTML = players.map((p, i) => `
-        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#0f172a; border-radius:6px; border-left:4px solid ${p.color};">
-          <span><b>#${i + 1} ${p.name}</b></span>
-          <span>
-            ${!isFinal && p.lastRoundGain ? `<span style="color:#4ade80; margin-right:8px;">+${p.lastRoundGain}</span>` : ""}
-            <b style="color:#facc15;">${p.score || 0} Puan</b>
-          </span>
-        </div>
-      `).join("");
+      document.getElementById("roundSummary").innerHTML = players.map((p, i) => {
+        const a = ANIMALS[p.animal] || ANIMALS.chicken;
+        return `
+          <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#0f172a; border-radius:6px; border-left:4px solid ${a.badgeColor};">
+            <span><b>#${i + 1} ${a.emoji} ${a.label}</b></span>
+            <span>
+              ${!isFinal && p.lastRoundGain ? `<span style="color:#4ade80; margin-right:8px;">+${p.lastRoundGain}</span>` : ""}
+              <b style="color:#facc15;">${p.score || 0} Puan</b>
+            </span>
+          </div>
+        `;
+      }).join("");
 
       const restartBtn = document.getElementById("restartGameBtn");
       if (isFinal && isHost) restartBtn.classList.remove("hidden");

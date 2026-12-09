@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bilişim Projesi - 2D Fizik Simülasyonu</title>
+  <title>Bilişim Oyun Merkezi - Drift & Tuzak Parkuru</title>
   <!-- Kurulumsuz WebSocket Bağlantı Kütüphanesi (Yedekli CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"
           onerror="this.onerror=null;this.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';"></script>
@@ -34,7 +34,7 @@
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
-      padding: 10px 16px;
+      padding: 9px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -42,7 +42,26 @@
       gap: 10px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.4);
     }
-    .scoreboard { display: flex; gap: 8px; flex-wrap: wrap; }
+    .top-left-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .back-hub-btn {
+      flex: none;
+      width: auto;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: #334155;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .back-hub-btn:hover { background: #475569; }
+    .scoreboard { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .player-badge {
       padding: 5px 11px;
       border-radius: 8px;
@@ -65,7 +84,7 @@
       width: 960px;
       max-width: 100%;
       min-height: 520px;
-      background: #38bdf8;
+      background: #1e293b;
       border: 2px solid #334155;
       border-radius: 14px;
       overflow: hidden;
@@ -114,14 +133,14 @@
       top: 8px;
       left: 10px;
       max-width: calc(100% - 135px);
-      background: rgba(15, 23, 42, 0.42);
+      background: rgba(15, 23, 42, 0.48);
       backdrop-filter: blur(3px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 999px;
       padding: 4px 12px;
       font-size: 11px;
       font-weight: 600;
-      color: rgba(255, 255, 255, 0.94);
+      color: rgba(255, 255, 255, 0.95);
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
       white-space: nowrap;
       overflow: hidden;
@@ -139,7 +158,7 @@
       width: auto;
       padding: 4px 11px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.58);
+      background: rgba(15, 23, 42, 0.62);
       backdrop-filter: blur(4px);
       border: 1px solid rgba(255, 255, 255, 0.28);
       color: #f8fafc;
@@ -153,22 +172,22 @@
       gap: 4px;
     }
     .fullscreen-btn:hover {
-      background: rgba(30, 41, 59, 0.88);
+      background: rgba(30, 41, 59, 0.9);
       border-color: #38bdf8;
     }
 
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.90);
-      backdrop-filter: blur(4px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(5px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 36px 20px 20px 20px;
       text-align: center;
-      gap: 12px;
+      gap: 14px;
       overflow-y: auto;
       z-index: 10;
     }
@@ -181,14 +200,105 @@
       letter-spacing: 0.6px;
     }
     h2 { font-size: 22px; color: #facc15; }
-    p { color: #cbd5e1; font-size: 14px; max-width: 540px; }
+    p { color: #cbd5e1; font-size: 14px; max-width: 560px; }
+
+    /* İlk Açılış Oyun Seçim Kartları */
+    .hub-grid {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      max-width: 760px;
+    }
+    .hub-card {
+      flex: 1;
+      min-width: 280px;
+      max-width: 360px;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+    .hub-card:hover {
+      transform: translateY(-5px);
+      border-color: #facc15;
+      box-shadow: 0 14px 32px rgba(250, 204, 21, 0.22);
+    }
+    .hub-card.car-card:hover { border-color: #38bdf8; box-shadow: 0 14px 32px rgba(56, 189, 248, 0.25); }
+    .hub-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #94a3b8;
+    }
+
+    /* Polis Seçim Kartları */
+    .police-choice-grid {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+    }
+    .police-choice-btn {
+      flex: 1;
+      min-width: 190px;
+      padding: 14px 12px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      color: #fff;
+      text-align: center;
+    }
+    .police-yes {
+      background: linear-gradient(135deg, #b91c1c, #1d4ed8);
+      border-color: #93c5fd;
+    }
+    .police-no {
+      background: linear-gradient(135deg, #0f766e, #0369a1);
+      border-color: #5eead4;
+    }
+    .car-color-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+    }
+    .color-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid #475569;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+    .color-dot.selected {
+      border: 3px solid #facc15;
+      transform: scale(1.15);
+    }
+
     .card {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
       padding: 16px;
       width: 100%;
-      max-width: 470px;
+      max-width: 480px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -224,6 +334,7 @@
     .btn-purple { background: #7c3aed; color: #fff; }
     .btn-green { background: #16a34a; color: #fff; }
     .btn-amber { background: #d97706; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
     .btn-gray { background: #334155; color: #e2e8f0; }
 
     /* Hayvan Seçim Kartları */
@@ -379,16 +490,19 @@
 <body>
   <div class="container">
     <div class="top-bar">
-      <div class="scoreboard" id="scoreboard">
-        <span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>
+      <div class="top-left-group">
+        <button type="button" class="back-hub-btn hidden" id="backHubBtn" onclick="returnToHub()">← Oyun Seç</button>
+        <div class="scoreboard" id="scoreboard">
+          <span style="color:#38bdf8; font-size:13px; font-weight:700;">Oynamak istediğin oyunu seç!</span>
+        </div>
       </div>
-      <div class="phase-info" id="phaseInfo">Ana Menü</div>
+      <div class="phase-info" id="phaseInfo">Oyun Merkezi</div>
     </div>
 
     <div class="game-wrapper" id="gameWrapper">
       <!-- Yukarıda Şeffaf ve Küçük Kontroller -->
-      <div class="top-controls-hud">
-        Hareket: <b>A / D</b> veya <b>◀ / ▶</b> • Zıpla & Duvar Zıplaması: <b>W / Space / ▲</b> • Eşya Koy: <b>Sol Tık</b>
+      <div class="top-controls-hud" id="topControlsHud">
+        Oyun Seç: <b>Araba Drift Oyunu</b> veya <b>Tuzak Parkuru</b>
       </div>
 
       <!-- Sağ Üst Yanda Tam Ekran Tuşu -->
@@ -398,10 +512,75 @@
 
       <canvas id="gameCanvas" width="960" height="520"></canvas>
 
-      <!-- Alt Yerleştirme Bilgi Çubuğu -->
+      <!-- Alt Yerleştirme Bilgi Çubuğu (Tuzak Oyunu) -->
       <div class="build-bar hidden" id="buildBar"></div>
 
-      <!-- SÜRPRİZ KUTU EKRANI -->
+      <!-- ==================== 0. İLK AÇILIŞ OYUN SEÇİM EKRANI ==================== -->
+      <div class="overlay" id="hubOverlay">
+        <h1>BİLİŞİM OYUN MERKEZİ</h1>
+        <p>Hangi oyunu oynamak istersin? Aşağıdan birini seç:</p>
+
+        <div class="hub-grid">
+          <div class="hub-card car-card" onclick="openCarGame()">
+            <span class="hub-tag" style="color:#38bdf8; border-color:#0284c7;">TEK KİŞİLİK • DRİFT & POLİS</span>
+            <div style="font-size:52px; line-height:1;">🏎️💨🚨</div>
+            <h2 style="color:#38bdf8; font-size:21px;">ARABA DRİFT OYUNU</h2>
+            <p style="font-size:13px;">El freniyle yanla, lastik yak ve peşindeki polisleri keskin driftlerle birbirine çarpıştır!</p>
+            <button type="button" class="btn-blue" style="width:100%; margin-top:4px;">Araba Oyununa Gir ▶</button>
+          </div>
+
+          <div class="hub-card" onclick="openTrapGame()">
+            <span class="hub-tag" style="color:#facc15; border-color:#d97706;">2-4 KİŞİLİK ONLINE • TEST MODU</span>
+            <div style="font-size:52px; line-height:1;">🐔🐴💣</div>
+            <h2 style="color:#facc15; font-size:21px;">TUZAK PARKURU</h2>
+            <p style="font-size:13px;">Kutudan çıkan tuzakları veya köprüleri kur, duvarlara tutunup zıpla ve bayrağa ulaş!</p>
+            <button type="button" class="btn-amber" style="width:100%; margin-top:4px;">Tuzak Oyununa Gir ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 1. ARABA OYUNU: POLİS SEÇİM EKRANI ==================== -->
+      <div class="overlay hidden" id="carSetupOverlay">
+        <h1 style="background: linear-gradient(90deg, #38bdf8, #818cf8, #f43f5e); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">DRİFT ARENASI</h1>
+        <p>Arabanın rengini seç ve <b>polis kovalasın mı kovalamasın mı</b> karar ver!</p>
+
+        <div class="card" style="max-width: 500px;">
+          <div style="font-size:12px; color:#94a3b8; font-weight:700;">ARABA RENGİ:</div>
+          <div class="car-color-row" id="carColorRow"></div>
+
+          <div style="font-size:13px; color:#facc15; font-weight:800; margin-top:4px;">POLİS KOVALASIN MI?</div>
+          <div class="police-choice-grid">
+            <button type="button" class="police-choice-btn police-yes" onclick="startCarGame(true)">
+              <span style="font-size:28px;">🚨🚔</span>
+              <span style="font-size:15px; font-weight:900;">Polis Kovalasın!</span>
+              <span style="font-size:11px; font-weight:400; color:#e2e8f0;">Drift atarak polisleri birbirine çarpıştır ve patlat!</span>
+            </button>
+
+            <button type="button" class="police-choice-btn police-no" onclick="startCarGame(false)">
+              <span style="font-size:28px;">🏁🏎️</span>
+              <span style="font-size:15px; font-weight:900;">Polis Kovalamasın</span>
+              <span style="font-size:11px; font-weight:400; color:#e2e8f0;">Polis yok! Serbest pistte istediğin gibi drift at.</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 2. ARABA OYUNU: OYUN SONU EKRANI ==================== -->
+      <div class="overlay hidden" id="carOverOverlay">
+        <div class="ezikler-banner">
+          💥 ARABA PARÇALANDI! 💥
+          <span class="ezikler-sub">Polisler seni sıkıştırdı!</span>
+        </div>
+        <h2 id="carOverTitle">Tur Özeti</h2>
+        <div class="card" id="carOverSummary"></div>
+        <div class="btn-row" style="width:100%; max-width:480px;">
+          <button type="button" class="btn-blue" onclick="startCarGame(carState.policeMode)">Tekrar Oyna 🔄</button>
+          <button type="button" class="btn-teal" onclick="openCarGame()">Polis Seçimine Dön 🚨</button>
+          <button type="button" class="btn-gray" onclick="returnToHub()">Oyun Seç</button>
+        </div>
+      </div>
+
+      <!-- ==================== 3. TUZAK OYUNU: SÜRPRİZ KUTU EKRANI ==================== -->
       <div class="overlay hidden" id="crateOverlay" style="z-index: 8;">
         <h2 id="crateTitle">Dalga 1 • Eşya Kutusu Açılıyor!</h2>
         <div id="crateClosedView" style="display:flex; flex-direction:column; align-items:center; gap:10px;">
@@ -414,8 +593,8 @@
         </div>
       </div>
 
-      <!-- ANA MENÜ -->
-      <div class="overlay" id="menuOverlay">
+      <!-- ==================== 4. TUZAK OYUNU: ANA MENÜ ==================== -->
+      <div class="overlay hidden" id="menuOverlay">
         <h1>TAVUK & AT PARKURU</h1>
         <p>Kutudan çıkan tuzakları veya düz platformları kur, duvarlara tutunup zıpla ve bayrağa ulaş!</p>
 
@@ -443,7 +622,7 @@
         </div>
       </div>
 
-      <!-- LOBİ BEKLEME EKRANI -->
+      <!-- ==================== 5. TUZAK OYUNU: LOBİ BEKLEME EKRANI ==================== -->
       <div class="overlay hidden" id="lobbyOverlay">
         <h2 id="lobbyTitle">Oda Bekleniyor</h2>
         <div class="room-code-box" id="displayRoomCode">----</div>
@@ -456,7 +635,7 @@
         </div>
       </div>
 
-      <!-- TUR SONU / OYUN SONU -->
+      <!-- ==================== 6. TUZAK OYUNU: TUR SONU / OYUN SONU ==================== -->
       <div class="overlay hidden" id="roundOverlay">
         <div id="eziklerBox" class="ezikler-banner hidden">
           💀 EZİKLER! 💀
@@ -472,6 +651,9 @@
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
+
+    // Aktif Uygulama Modu: "hub" | "car" | "trap"
+    let appMode = "hub";
 
     // ==================== TAM EKRAN KONTROLÜ ====================
     function toggleFullscreen() {
@@ -502,6 +684,882 @@
     document.addEventListener("fullscreenchange", updateFullscreenButtonLabel);
     document.addEventListener("webkitfullscreenchange", updateFullscreenButtonLabel);
 
+    // ==================== OYUN MERKEZİ GEÇİŞLERİ ====================
+    function hideAllOverlays() {
+      [
+        "hubOverlay",
+        "carSetupOverlay",
+        "carOverOverlay",
+        "crateOverlay",
+        "menuOverlay",
+        "lobbyOverlay",
+        "roundOverlay"
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      });
+    }
+
+    function returnToHub() {
+      if (appMode === "trap" && roomCode) {
+        leaveRoom(true);
+      }
+      appMode = "hub";
+      carState.playing = false;
+      hideAllOverlays();
+      document.getElementById("hubOverlay").classList.remove("hidden");
+      document.getElementById("backHubBtn").classList.add("hidden");
+      document.getElementById("buildBar").classList.add("hidden");
+      document.getElementById("topControlsHud").innerHTML = `Oyun Seç: <b>Araba Drift Oyunu</b> veya <b>Tuzak Parkuru</b>`;
+      document.getElementById("scoreboard").innerHTML = `<span style="color:#38bdf8; font-size:13px; font-weight:700;">Oynamak istediğin oyunu seç!</span>`;
+      document.getElementById("phaseInfo").textContent = "Oyun Merkezi";
+    }
+
+    function openCarGame() {
+      appMode = "car";
+      carState.playing = false;
+      hideAllOverlays();
+      document.getElementById("carSetupOverlay").classList.remove("hidden");
+      document.getElementById("backHubBtn").classList.remove("hidden");
+      document.getElementById("buildBar").classList.add("hidden");
+      document.getElementById("topControlsHud").innerHTML =
+        `Gaz: <b>W / ▲</b> • Fren: <b>S / ▼</b> • Yön: <b>A / D / ◀ / ▶</b> • Drift (El Freni): <b>Space</b>`;
+      document.getElementById("scoreboard").innerHTML =
+        `<span style="color:#38bdf8; font-size:13px; font-weight:700;">🏎️ Tek Kişilik Drift Arenası</span>`;
+      document.getElementById("phaseInfo").textContent = "Mod Seçimi";
+      renderCarColorPicker();
+    }
+
+    function openTrapGame() {
+      appMode = "trap";
+      carState.playing = false;
+      hideAllOverlays();
+      document.getElementById("menuOverlay").classList.remove("hidden");
+      document.getElementById("backHubBtn").classList.remove("hidden");
+      document.getElementById("topControlsHud").innerHTML =
+        `Hareket: <b>A / D</b> veya <b>◀ / ▶</b> • Zıpla & Duvar Zıplaması: <b>W / Space / ▲</b> • Eşya Koy: <b>Sol Tık</b>`;
+      document.getElementById("scoreboard").innerHTML =
+        `<span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>`;
+      document.getElementById("phaseInfo").textContent = "Tuzak Parkuru";
+      renderMenuAnimalGrid();
+    }
+
+    // =========================================================================
+    // ==================== BÖLÜM 1: TEK KİŞİLİK ARABA DRİFT OYUNU =============
+    // =========================================================================
+    const CAR_COLORS = [
+      { name: "Kırmızı", body: "#ef4444", stripe: "#fef08a" },
+      { name: "Mavi",    body: "#3b82f6", stripe: "#ffffff" },
+      { name: "Sarı",    body: "#eab308", stripe: "#0f172a" },
+      { name: "Mor",     body: "#a855f7", stripe: "#38bdf8" },
+      { name: "Yeşil",   body: "#22c55e", stripe: "#ffffff" },
+      { name: "Siyah",   body: "#1e293b", stripe: "#f43f5e" }
+    ];
+    let selectedCarColorIdx = 0;
+
+    const CAR_WORLD = { w: 2200, h: 1600 };
+    const CAR_OBSTACLES = [
+      // Orta Döner Kavşak Anıtı (Polisleri iki yandan üst üste çektirmek için birebir!)
+      { x: CAR_WORLD.w / 2, y: CAR_WORLD.h / 2, r: 95, label: "DRİFT MEYDANI" },
+      // Köşelere yakın 4 beton kolon
+      { x: 560,  y: 440,  r: 52, label: "" },
+      { x: 1640, y: 440,  r: 52, label: "" },
+      { x: 560,  y: 1160, r: 52, label: "" },
+      { x: 1640, y: 1160, r: 52, label: "" }
+    ];
+
+    let carState = {
+      playing: false,
+      policeMode: true,
+      score: 0,
+      wreckedPolice: 0,
+      bestDrift: 0,
+      camX: 0,
+      camY: 0,
+      shake: 0,
+      spawnTimer: 0,
+      sirenTick: 0
+    };
+
+    let playerCar = {
+      x: CAR_WORLD.w / 2,
+      y: CAR_WORLD.h / 2 + 220,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      w: 44,
+      h: 24,
+      hp: 100,
+      maxHp: 100,
+      invuln: 0,
+      isDrifting: false,
+      currentDriftPts: 0,
+      driftCombo: 1,
+      driftGrace: 0
+    };
+
+    let policeCars = [];
+    let wreckedHusks = [];
+    let skidMarks = [];
+    let carParticles = [];
+    let floatingTexts = [];
+
+    function renderCarColorPicker() {
+      const row = document.getElementById("carColorRow");
+      if (!row) return;
+      row.innerHTML = CAR_COLORS.map((c, idx) => `
+        <div class="color-dot ${idx === selectedCarColorIdx ? "selected" : ""}"
+             style="background:${c.body};"
+             title="${c.name}"
+             onclick="selectCarColor(${idx})"></div>
+      `).join("");
+    }
+
+    function selectCarColor(idx) {
+      selectedCarColorIdx = idx;
+      renderCarColorPicker();
+    }
+
+    function startCarGame(withPolice) {
+      appMode = "car";
+      hideAllOverlays();
+      document.getElementById("backHubBtn").classList.remove("hidden");
+
+      carState.playing = true;
+      carState.policeMode = withPolice;
+      carState.score = 0;
+      carState.wreckedPolice = 0;
+      carState.bestDrift = 0;
+      carState.shake = 0;
+      carState.spawnTimer = 60;
+
+      playerCar.x = CAR_WORLD.w / 2;
+      playerCar.y = CAR_WORLD.h / 2 + 230;
+      playerCar.vx = 0;
+      playerCar.vy = 0;
+      playerCar.angle = 0;
+      playerCar.hp = 100;
+      playerCar.maxHp = 100;
+      playerCar.invuln = 0;
+      playerCar.isDrifting = false;
+      playerCar.currentDriftPts = 0;
+      playerCar.driftCombo = 1;
+      playerCar.driftGrace = 0;
+
+      carState.camX = playerCar.x - canvas.width / 2;
+      carState.camY = playerCar.y - canvas.height / 2;
+
+      policeCars = [];
+      wreckedHusks = [];
+      skidMarks = [];
+      carParticles = [];
+      floatingTexts = [];
+
+      if (withPolice) {
+        spawnPoliceCar();
+        spawnPoliceCar();
+      }
+      updateCarTopBar();
+    }
+
+    function spawnPoliceCar() {
+      // Oyuncunun uzağındaki bir kenardan polis doğur
+      let sx = 120, sy = 120;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const edge = Math.floor(Math.random() * 4);
+        if (edge === 0) { sx = 100 + Math.random() * (CAR_WORLD.w - 200); sy = 90; }
+        else if (edge === 1) { sx = 100 + Math.random() * (CAR_WORLD.w - 200); sy = CAR_WORLD.h - 90; }
+        else if (edge === 2) { sx = 90; sy = 100 + Math.random() * (CAR_WORLD.h - 200); }
+        else { sx = CAR_WORLD.w - 90; sy = 100 + Math.random() * (CAR_WORLD.h - 200); }
+
+        if (Math.hypot(sx - playerCar.x, sy - playerCar.y) > 480) break;
+      }
+
+      const ang = Math.atan2(playerCar.y - sy, playerCar.x - sx);
+      policeCars.push({
+        id: Math.random(),
+        x: sx,
+        y: sy,
+        vx: Math.cos(ang) * 2,
+        vy: Math.sin(ang) * 2,
+        angle: ang,
+        hp: 100,
+        maxSpeed: 6.7 + Math.min(1.6, carState.wreckedPolice * 0.12),
+        turnRate: 0.058,
+        stun: 0
+      });
+    }
+
+    function addCarParticle(x, y, vx, vy, color, size, life) {
+      carParticles.push({ x, y, vx, vy, color, size, life, maxLife: life });
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 70 });
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function resolveCircleObstacle(entity, radius) {
+      let hitSpeed = 0;
+      for (const obs of CAR_OBSTACLES) {
+        const dx = entity.x - obs.x;
+        const dy = entity.y - obs.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = obs.r + radius;
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          entity.x = obs.x + nx * minDist;
+          entity.y = obs.y + ny * minDist;
+
+          const vn = entity.vx * nx + entity.vy * ny;
+          if (vn < 0) {
+            hitSpeed = Math.max(hitSpeed, -vn);
+            entity.vx -= 1.45 * vn * nx;
+            entity.vy -= 1.45 * vn * ny;
+          }
+        }
+      }
+
+      // Dış duvar sınırları
+      const pad = 34;
+      if (entity.x < pad) {
+        hitSpeed = Math.max(hitSpeed, Math.abs(entity.vx));
+        entity.x = pad;
+        entity.vx = Math.abs(entity.vx) * 0.55;
+      } else if (entity.x > CAR_WORLD.w - pad) {
+        hitSpeed = Math.max(hitSpeed, Math.abs(entity.vx));
+        entity.x = CAR_WORLD.w - pad;
+        entity.vx = -Math.abs(entity.vx) * 0.55;
+      }
+
+      if (entity.y < pad) {
+        hitSpeed = Math.max(hitSpeed, Math.abs(entity.vy));
+        entity.y = pad;
+        entity.vy = Math.abs(entity.vy) * 0.55;
+      } else if (entity.y > CAR_WORLD.h - pad) {
+        hitSpeed = Math.max(hitSpeed, Math.abs(entity.vy));
+        entity.y = CAR_WORLD.h - pad;
+        entity.vy = -Math.abs(entity.vy) * 0.55;
+      }
+      return hitSpeed;
+    }
+
+    function wreckPoliceCar(p, reasonText, bonusPts) {
+      carState.wreckedPolice += 1;
+      carState.score += bonusPts;
+      carState.shake = Math.max(carState.shake, 14);
+
+      // Oyuncuya küçük tamir bonusu ver
+      playerCar.hp = Math.min(playerCar.maxHp, playerCar.hp + 12);
+
+      wreckedHusks.push({
+        x: p.x,
+        y: p.y,
+        angle: p.angle,
+        life: 240
+      });
+
+      for (let i = 0; i < 28; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1.5 + Math.random() * 6.5;
+        const col = i % 3 === 0 ? "#facc15" : (i % 3 === 1 ? "#f97316" : "#ef4444");
+        addCarParticle(p.x, p.y, Math.cos(a) * sp, Math.sin(a) * sp, col, 4 + Math.random() * 5, 30 + Math.random() * 20);
+      }
+
+      addFloatingText(p.x, p.y - 18, `${reasonText} +${bonusPts}`, "#facc15");
+    }
+
+    function updateCarGame() {
+      carState.sirenTick += 0.18;
+      if (carState.shake > 0) carState.shake *= 0.86;
+      if (carState.shake < 0.2) carState.shake = 0;
+
+      // Parçacıkları ve izleri güncelle
+      for (let i = carParticles.length - 1; i >= 0; i--) {
+        const pt = carParticles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        pt.life--;
+        if (pt.life <= 0) carParticles.splice(i, 1);
+      }
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].y -= 0.7;
+        floatingTexts[i].life--;
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+      }
+      for (let i = skidMarks.length - 1; i >= 0; i--) {
+        skidMarks[i].alpha -= 0.0018;
+        if (skidMarks[i].alpha <= 0) skidMarks.splice(i, 1);
+      }
+      for (let i = wreckedHusks.length - 1; i >= 0; i--) {
+        wreckedHusks[i].life--;
+        if (Math.random() < 0.35) {
+          addCarParticle(
+            wreckedHusks[i].x + (Math.random() - 0.5) * 18,
+            wreckedHusks[i].y + (Math.random() - 0.5) * 18,
+            (Math.random() - 0.5) * 1.2,
+            -1 - Math.random() * 1.5,
+            "#475569",
+            5 + Math.random() * 5,
+            26
+          );
+        }
+        if (wreckedHusks[i].life <= 0) wreckedHusks.splice(i, 1);
+      }
+
+      if (!carState.playing) return;
+
+      if (playerCar.invuln > 0) playerCar.invuln--;
+
+      const gas = keys["KeyW"] || keys["ArrowUp"];
+      const brake = keys["KeyS"] || keys["ArrowDown"];
+      const left = keys["KeyA"] || keys["ArrowLeft"];
+      const right = keys["KeyD"] || keys["ArrowRight"];
+      const handbrake = keys["Space"];
+
+      const cos = Math.cos(playerCar.angle);
+      const sin = Math.sin(playerCar.angle);
+      // Sağ yön vektörü
+      const rx = -sin;
+      const ry = cos;
+
+      let forwardSpeed = playerCar.vx * cos + playerCar.vy * sin;
+      let lateralSpeed = playerCar.vx * rx + playerCar.vy * ry;
+
+      // Gaz / Fren / Geri Vites
+      if (gas) {
+        forwardSpeed += 0.28;
+      } else if (brake) {
+        if (forwardSpeed > 0.4) forwardSpeed -= 0.38;
+        else forwardSpeed -= 0.18;
+      } else {
+        forwardSpeed *= 0.982;
+      }
+
+      const maxForward = handbrake ? 7.6 : 8.6;
+      forwardSpeed = Math.max(-3.6, Math.min(maxForward, forwardSpeed));
+
+      // Direksiyon & Drift Dönüşü
+      const totalSpeed = Math.hypot(playerCar.vx, playerCar.vy);
+      const steerFactor = Math.min(1, totalSpeed / 2.2);
+      const reverseDir = forwardSpeed >= -0.1 ? 1 : -1;
+      const turnSpeed = handbrake ? 0.068 : 0.050;
+
+      if (left) playerCar.angle -= turnSpeed * steerFactor * reverseDir;
+      if (right) playerCar.angle += turnSpeed * steerFactor * reverseDir;
+
+      // Yanal tutunma: El freni çekiliyse veya hızlı virajdaysa kayma (DRIFT!)
+      const lateralGrip = handbrake ? 0.968 : 0.875;
+      lateralSpeed *= lateralGrip;
+
+      // Yeni vektörleri birleştir
+      const nCos = Math.cos(playerCar.angle);
+      const nSin = Math.sin(playerCar.angle);
+      const nRx = -nSin;
+      const nRy = nCos;
+
+      playerCar.vx = nCos * forwardSpeed + nRx * lateralSpeed;
+      playerCar.vy = nSin * forwardSpeed + nRy * lateralSpeed;
+
+      const prevX = playerCar.x;
+      const prevY = playerCar.y;
+      playerCar.x += playerCar.vx;
+      playerCar.y += playerCar.vy;
+
+      const wallHit = resolveCircleObstacle(playerCar, 18);
+      if (wallHit > 4.5 && playerCar.currentDriftPts > 40) {
+        // Duvara sert çarpınca birikmiş drift yanar
+        addFloatingText(playerCar.x, playerCar.y - 24, "ÇARPTIN! Drift Yandı", "#f87171");
+        playerCar.currentDriftPts = 0;
+        playerCar.driftCombo = 1;
+      }
+
+      // Drift Algılama & Lastik İzleri + Duman + Puan
+      const isSliding = (Math.abs(lateralSpeed) > 1.55 && totalSpeed > 3.0) || (handbrake && totalSpeed > 3.4);
+      if (isSliding) {
+        playerCar.isDrifting = true;
+        playerCar.driftGrace = 18;
+
+        const gained = Math.max(1, Math.round(Math.abs(lateralSpeed) * totalSpeed * 0.42));
+        playerCar.currentDriftPts += gained;
+        playerCar.driftCombo = Math.min(5, 1 + Math.floor(playerCar.currentDriftPts / 220));
+
+        // Arka sol ve sağ tekerlek noktaları
+        const rearOffset = -15;
+        const trackHalf = 9;
+        const wl1x = prevX + nCos * rearOffset - nRx * trackHalf;
+        const wl1y = prevY + nSin * rearOffset - nRy * trackHalf;
+        const wl2x = playerCar.x + nCos * rearOffset - nRx * trackHalf;
+        const wl2y = playerCar.y + nSin * rearOffset - nRy * trackHalf;
+
+        const wr1x = prevX + nCos * rearOffset + nRx * trackHalf;
+        const wr1y = prevY + nSin * rearOffset + nRy * trackHalf;
+        const wr2x = playerCar.x + nCos * rearOffset + nRx * trackHalf;
+        const wr2y = playerCar.y + nSin * rearOffset + nRy * trackHalf;
+
+        skidMarks.push({ x1: wl1x, y1: wl1y, x2: wl2x, y2: wl2y, alpha: 0.65 });
+        skidMarks.push({ x1: wr1x, y1: wr1y, x2: wr2x, y2: wr2y, alpha: 0.65 });
+        if (skidMarks.length > 750) skidMarks.splice(0, 2);
+
+        if (Math.random() < 0.75) {
+          addCarParticle(
+            wl2x + (Math.random() - 0.5) * 6,
+            wl2y + (Math.random() - 0.5) * 6,
+            -playerCar.vx * 0.2 + (Math.random() - 0.5) * 1.1,
+            -playerCar.vy * 0.2 + (Math.random() - 0.5) * 1.1,
+            "rgba(226, 232, 240, 0.75)",
+            5 + Math.random() * 5,
+            24
+          );
+          addCarParticle(
+            wr2x + (Math.random() - 0.5) * 6,
+            wr2y + (Math.random() - 0.5) * 6,
+            -playerCar.vx * 0.2 + (Math.random() - 0.5) * 1.1,
+            -playerCar.vy * 0.2 + (Math.random() - 0.5) * 1.1,
+            "rgba(226, 232, 240, 0.75)",
+            5 + Math.random() * 5,
+            24
+          );
+        }
+      } else {
+        playerCar.isDrifting = false;
+        if (playerCar.driftGrace > 0) {
+          playerCar.driftGrace--;
+        } else if (playerCar.currentDriftPts > 0) {
+          const banked = playerCar.currentDriftPts * playerCar.driftCombo;
+          carState.score += banked;
+          if (banked > carState.bestDrift) carState.bestDrift = banked;
+          if (banked >= 25) {
+            addFloatingText(playerCar.x, playerCar.y - 26, `DRİFT +${banked} (x${playerCar.driftCombo})`, "#4ade80");
+          }
+          playerCar.currentDriftPts = 0;
+          playerCar.driftCombo = 1;
+        }
+      }
+
+      // ==================== POLİS YAPAY ZEKASI & BİRBİRİNE ÇARPIŞTIRMA ====================
+      if (carState.policeMode) {
+        const desiredPolice = Math.min(6, 2 + Math.floor(carState.wreckedPolice / 2));
+        if (policeCars.length < desiredPolice) {
+          carState.spawnTimer--;
+          if (carState.spawnTimer <= 0) {
+            spawnPoliceCar();
+            carState.spawnTimer = 110;
+          }
+        }
+
+        // Polis hareketi
+        for (let i = policeCars.length - 1; i >= 0; i--) {
+          const p = policeCars[i];
+          if (p.stun > 0) p.stun--;
+
+          // Oyuncunun biraz önüne nişan al ki oyuncu ani drift atınca polisler savrulup birbirine girsin!
+          const lead = 11;
+          const targetX = playerCar.x + playerCar.vx * lead;
+          const targetY = playerCar.y + playerCar.vy * lead;
+
+          const desiredAngle = Math.atan2(targetY - p.y, targetX - p.x);
+          const diff = normalizeAngle(desiredAngle - p.angle);
+          p.angle += Math.max(-p.turnRate, Math.min(p.turnRate, diff));
+
+          const pCos = Math.cos(p.angle);
+          const pSin = Math.sin(p.angle);
+          const pRx = -pSin;
+          const pRy = pCos;
+
+          let pFwd = p.vx * pCos + p.vy * pSin;
+          let pLat = p.vx * pRx + p.vy * pRy;
+
+          pFwd = Math.min(p.maxSpeed, pFwd + 0.25);
+          // Polislerin yanal tutunması biraz düşük -> keskin virajda savrulurlar!
+          pLat *= 0.91;
+
+          p.vx = pCos * pFwd + pRx * pLat;
+          p.vy = pSin * pFwd + pRy * pLat;
+          p.x += p.vx;
+          p.y += p.vy;
+
+          const pWallHit = resolveCircleObstacle(p, 17);
+          if (pWallHit > 5.2) {
+            p.hp -= 55;
+            for (let k = 0; k < 8; k++) {
+              addCarParticle(p.x, p.y, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, "#facc15", 3, 16);
+            }
+            if (p.hp <= 0) {
+              wreckPoliceCar(p, "💥 POLİS DUVARA ÇAKILDI!", 250);
+              policeCars.splice(i, 1);
+            }
+          }
+        }
+
+        // POLİS - POLİS ÇARPIŞMASI (Ana mekanik: Drift atarak birbirine çarpıştırma!)
+        const wreckedIndices = new Set();
+        for (let i = 0; i < policeCars.length; i++) {
+          if (wreckedIndices.has(i)) continue;
+          for (let j = i + 1; j < policeCars.length; j++) {
+            if (wreckedIndices.has(j)) continue;
+            const p1 = policeCars[i];
+            const p2 = policeCars[j];
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < 38 && dist > 0.01) {
+              const relVx = p1.vx - p2.vx;
+              const relVy = p1.vy - p2.vy;
+              const relSpeed = Math.hypot(relVx, relVy);
+
+              // Çarpışma şiddetliyse veya oyuncu yakınında drift atıyorsa iki polis de patlar!
+              const nearPlayerDrift = playerCar.isDrifting && Math.hypot(p1.x - playerCar.x, p1.y - playerCar.y) < 340;
+              if (relSpeed > 2.3 || nearPlayerDrift) {
+                const midX = (p1.x + p2.x) / 2;
+                const midY = (p1.y + p2.y) / 2;
+                wreckedIndices.add(i);
+                wreckedIndices.add(j);
+
+                const comboBonus = playerCar.isDrifting ? 650 : 500;
+                wreckPoliceCar(p1, "💥 POLİSLER ÇARPIŞTI!", comboBonus);
+                wreckPoliceCar(p2, "🔥 ÇİFTE İMHA!", 250);
+                addFloatingText(midX, midY - 40, "MUHTEŞEM DRİFT KAÇIŞI!", "#38bdf8");
+                break;
+              } else {
+                // Hafif sürtünmede birbirinden ayır
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const overlap = 38 - dist;
+                p1.x -= nx * overlap * 0.5;
+                p1.y -= ny * overlap * 0.5;
+                p2.x += nx * overlap * 0.5;
+                p2.y += ny * overlap * 0.5;
+              }
+            }
+          }
+        }
+
+        if (wreckedIndices.size > 0) {
+          policeCars = policeCars.filter((_, idx) => !wreckedIndices.has(idx));
+        }
+
+        // POLİS - OYUNCU ÇARPIŞMASI
+        for (const p of policeCars) {
+          const dx = playerCar.x - p.x;
+          const dy = playerCar.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 35 && dist > 0.01) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = 35 - dist;
+            playerCar.x += nx * overlap * 0.6;
+            playerCar.y += ny * overlap * 0.6;
+            p.x -= nx * overlap * 0.4;
+            p.y -= ny * overlap * 0.4;
+
+            playerCar.vx += nx * 4.2;
+            playerCar.vy += ny * 4.2;
+            p.vx -= nx * 3.5;
+            p.vy -= ny * 3.5;
+
+            if (playerCar.invuln <= 0) {
+              const dmg = playerCar.isDrifting ? 10 : 16;
+              playerCar.hp = Math.max(0, playerCar.hp - dmg);
+              playerCar.invuln = 45;
+              carState.shake = 10;
+              addFloatingText(playerCar.x, playerCar.y - 20, `-${dmg} Zırh!`, "#ef4444");
+
+              if (playerCar.hp <= 0) {
+                carState.playing = false;
+                showCarGameOver();
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      // Kamera Takibi
+      const targetCamX = Math.max(0, Math.min(CAR_WORLD.w - canvas.width, playerCar.x - canvas.width / 2 + playerCar.vx * 14));
+      const targetCamY = Math.max(0, Math.min(CAR_WORLD.h - canvas.height, playerCar.y - canvas.height / 2 + playerCar.vy * 14));
+      carState.camX += (targetCamX - carState.camX) * 0.14;
+      carState.camY += (targetCamY - carState.camY) * 0.14;
+
+      updateCarTopBar();
+    }
+
+    function showCarGameOver() {
+      document.getElementById("carOverOverlay").classList.remove("hidden");
+      document.getElementById("carOverTitle").textContent = `Toplam Skor: ${carState.score} Puan`;
+      document.getElementById("carOverSummary").innerHTML = `
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#0f172a; border-radius:6px;">
+          <span>🚔 Çarpıştırılan Polis:</span>
+          <b style="color:#facc15;">${carState.wreckedPolice} Polis</b>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#0f172a; border-radius:6px;">
+          <span>🔥 En Yüksek Tek Drift:</span>
+          <b style="color:#4ade80;">${carState.bestDrift} Puan</b>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#0f172a; border-radius:6px;">
+          <span>🏆 Toplam Skor:</span>
+          <b style="color:#38bdf8;">${carState.score} Puan</b>
+        </div>
+      `;
+    }
+
+    function updateCarTopBar() {
+      const sb = document.getElementById("scoreboard");
+      const phaseEl = document.getElementById("phaseInfo");
+
+      if (carState.policeMode) {
+        const hpColor = playerCar.hp > 50 ? "#4ade80" : (playerCar.hp > 25 ? "#facc15" : "#ef4444");
+        sb.innerHTML = `
+          <div class="player-badge" style="border-color:#38bdf8;">
+            <span>🏆 Skor:</span><span style="color:#facc15;">${carState.score}</span>
+          </div>
+          <div class="player-badge" style="border-color:#f97316;">
+            <span>💥 Çarpışan Polis:</span><span style="color:#fb923c;">${carState.wreckedPolice}</span>
+          </div>
+          <div class="player-badge" style="border-color:${hpColor};">
+            <span>🛡️ Zırh:</span><span style="color:${hpColor};">%${playerCar.hp}</span>
+          </div>
+        `;
+        phaseEl.textContent = `🚨 Polis Takibi (${policeCars.length} Polis)`;
+      } else {
+        sb.innerHTML = `
+          <div class="player-badge" style="border-color:#38bdf8;">
+            <span>🏆 Drift Skoru:</span><span style="color:#facc15;">${carState.score}</span>
+          </div>
+          <div class="player-badge" style="border-color:#4ade80;">
+            <span>🔥 En İyi Drift:</span><span style="color:#4ade80;">${carState.bestDrift}</span>
+          </div>
+        `;
+        phaseEl.textContent = "🏁 Serbest Drift Modu";
+      }
+    }
+
+    function drawCarGame() {
+      ctx.save();
+      // Asfalt Zemin
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const shakeX = carState.shake ? (Math.random() - 0.5) * carState.shake : 0;
+      const shakeY = carState.shake ? (Math.random() - 0.5) * carState.shake : 0;
+      ctx.translate(-carState.camX + shakeX, -carState.camY + shakeY);
+
+      // Asfalt Izgara Çizgileri & Pist Şeritleri
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 2;
+      for (let gx = 0; gx <= CAR_WORLD.w; gx += 160) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, CAR_WORLD.h); ctx.stroke();
+      }
+      for (let gy = 0; gy <= CAR_WORLD.h; gy += 160) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(CAR_WORLD.w, gy); ctx.stroke();
+      }
+
+      // Kesikli Pist Yol Çizgisi (Büyük Oval Drift Pisti)
+      ctx.save();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.32)";
+      ctx.lineWidth = 5;
+      ctx.setLineDash([28, 24]);
+      ctx.beginPath();
+      ctx.roundRect(260, 220, CAR_WORLD.w - 520, CAR_WORLD.h - 440, 260);
+      ctx.stroke();
+      ctx.restore();
+
+      // Dış Güvenlik Bariyerleri (Kırmızı-Beyaz)
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, CAR_WORLD.w - 14, CAR_WORLD.h - 14);
+      ctx.save();
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 14;
+      ctx.setLineDash([36, 36]);
+      ctx.strokeRect(7, 7, CAR_WORLD.w - 14, CAR_WORLD.h - 14);
+      ctx.restore();
+
+      // Lastik İzleri (Skid Marks)
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      for (const s of skidMarks) {
+        ctx.strokeStyle = `rgba(15, 23, 42, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+        ctx.stroke();
+      }
+
+      // Dairesel Ada ve Beton Kolonlar
+      for (const obs of CAR_OBSTACLES) {
+        ctx.fillStyle = "#14532d";
+        ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r - 3, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 6;
+        ctx.setLineDash([16, 16]);
+        ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r - 3, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        if (obs.label) {
+          ctx.fillStyle = "#86efac";
+          ctx.font = "900 13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(obs.label, obs.x, obs.y + 4);
+          ctx.textAlign = "left";
+        }
+      }
+
+      // Patlamış Polis Enkazları
+      for (const h of wreckedHusks) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.angle);
+        ctx.globalAlpha = Math.min(1, h.life / 60);
+        ctx.fillStyle = "#18181b";
+        ctx.beginPath(); ctx.roundRect(-21, -11, 42, 22, 5); ctx.fill();
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-14, -8, 28, 16);
+        ctx.restore();
+      }
+
+      // Parçacıklar (Duman & Patlama)
+      for (const pt of carParticles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Polis Arabaları
+      for (const p of policeCars) {
+        drawTopDownCar(p.x, p.y, p.angle, "#0f172a", "#ffffff", true);
+      }
+
+      // Oyuncu Arabası
+      const col = CAR_COLORS[selectedCarColorIdx] || CAR_COLORS[0];
+      if (playerCar.invuln === 0 || Math.floor(playerCar.invuln / 4) % 2 === 0) {
+        drawTopDownCar(playerCar.x, playerCar.y, playerCar.angle, col.body, col.stripe, false);
+      }
+
+      // Uçan Puan Yazıları
+      for (const ft of floatingTexts) {
+        ctx.globalAlpha = Math.min(1, ft.life / 25);
+        ctx.font = "900 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.textAlign = "left";
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+
+      // Ekran Üstü Anlık Drift Sayacı (HUD)
+      if (carState.playing && playerCar.currentDriftPts > 10) {
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+        ctx.beginPath();
+        ctx.roundRect(canvas.width / 2 - 125, 44, 250, 46, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#facc15";
+        ctx.font = "900 18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`🔥 DRİFT: +${playerCar.currentDriftPts} (x${playerCar.driftCombo})`, canvas.width / 2, 73);
+        ctx.restore();
+      }
+    }
+
+    function drawTopDownCar(x, y, angle, bodyColor, accentColor, isPolice) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Gölge
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.roundRect(-20, -10, 44, 24, 6);
+      ctx.fill();
+
+      // 4 Tekerlek
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(-16, -14, 10, 4);
+      ctx.fillRect(8, -14, 10, 4);
+      ctx.fillRect(-16, 10, 10, 4);
+      ctx.fillRect(8, 10, 10, 4);
+
+      // Gövde
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.roundRect(-22, -11, 44, 22, 6);
+      ctx.fill();
+
+      if (isPolice) {
+        // Polis beyaz kapı şeridi
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(-8, -10, 16, 20);
+      } else {
+        // Yarış şeridi
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(-20, -3, 40, 6);
+      }
+
+      // Ön ve Arka Cam
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(3, -8, 9, 16, 2);
+      ctx.fill();
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.roundRect(-15, -7, 6, 14, 2);
+      ctx.fill();
+
+      // Ön Farlar
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(19, -9, 3, 4);
+      ctx.fillRect(19, 5, 3, 4);
+
+      // Polis Çakar Lambası
+      if (isPolice) {
+        const flash = Math.sin(carState.sirenTick * 4) > 0;
+        ctx.fillStyle = flash ? "#ef4444" : "#3b82f6";
+        ctx.fillRect(-3, -7, 5, 6);
+        ctx.fillStyle = flash ? "#3b82f6" : "#ef4444";
+        ctx.fillRect(-3, 1, 5, 6);
+
+        // Çakar ışık halesi
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(0, flash ? -5 : 5, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // ==================== BÖLÜM 2: TUZAK PARKURU OYUNU ======================
+    // =========================================================================
     const TILE = 40;
     const ROWS = 13;
     const TOTAL_ROUNDS = 5;
@@ -708,7 +1766,6 @@
       return { gx: clampedGx, gy };
     }
 
-    // Ağ Değişkenleri
     let mqttClient = null;
     let connectTimer = null;
     let joinRetryTimer = null;
@@ -718,7 +1775,6 @@
     let myId = "u_" + Math.random().toString(36).substring(2, 10);
     let myAnimal = "chicken";
 
-    // Oyun Durumu
     let roomState = null;
     let clientRemainingMs = 0;
     let remotePlayers = {};
@@ -769,6 +1825,7 @@
       const savedAnimal = localStorage.getItem("uch_animal");
       if (savedAnimal && ANIMALS[savedAnimal]) myAnimal = savedAnimal;
       renderMenuAnimalGrid();
+      renderCarColorPicker();
     });
 
     function selectMenuAnimal(key) {
@@ -779,6 +1836,7 @@
 
     function renderMenuAnimalGrid() {
       const grid = document.getElementById("menuAnimalGrid");
+      if (!grid) return;
       grid.innerHTML = ANIMAL_KEYS.map(k => {
         const a = ANIMALS[k];
         const sel = k === myAnimal ? "selected" : "";
@@ -868,7 +1926,6 @@
       }
     }
 
-    // Canlı, ultra-hafif pozisyon yayını
     function publishMyLivePos() {
       if (isOffline || !mqttClient || !mqttClient.connected || !roomCode || !roomState) return;
       if (roomState.phase !== "race") return;
@@ -945,7 +2002,6 @@
       }
     }
 
-    // ==================== ODA KURMA (HOST) ====================
     function createRoom(maxPlayers) {
       cleanupNetwork();
       isOffline = false;
@@ -1010,7 +2066,6 @@
       });
     }
 
-    // ==================== ODAYA KATILMA (CLIENT) ====================
     function joinRoom() {
       const code = document.getElementById("roomCodeInput").value.trim();
       if (code.length !== 4) {
@@ -1089,7 +2144,7 @@
       });
     }
 
-    function leaveRoom() {
+    function leaveRoom(silentToHub = false) {
       if (!isHost && mqttClient && mqttClient.connected && roomCode) {
         sendToHost({ type: "leave" });
       }
@@ -1101,11 +2156,12 @@
       pendingPlace = null;
       document.getElementById("buildBar").classList.add("hidden");
       document.getElementById("crateOverlay").classList.add("hidden");
-      document.getElementById("scoreboard").innerHTML = `<span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>`;
-      showOverlay("menuOverlay");
+      if (!silentToHub && appMode === "trap") {
+        document.getElementById("scoreboard").innerHTML = `<span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>`;
+        showOverlay("menuOverlay");
+      }
     }
 
-    // ==================== TEK KİŞİLİK TEST MODU ====================
     function startOfflineTest(mapMode = 3) {
       cleanupNetwork();
       isOffline = true;
@@ -1128,7 +2184,6 @@
       enterBuildPhaseLocal();
     }
 
-    // ==================== HOST MESAJ İŞLEME ====================
     function handleHostMessage(msg) {
       if (!isHost || !roomState) return;
       const pid = msg.senderId;
@@ -1256,7 +2311,6 @@
       }
     }
 
-    // ==================== DURUM GÜNCELLEME ====================
     function applyStateLocally(state, remMs) {
       roomState = state;
       clientRemainingMs = remMs;
@@ -1372,7 +2426,6 @@
       }
     }
 
-    // ==================== HOST TUR YÖNETİMİ ====================
     function hostStartGame() {
       if (!isHost || !roomState) return;
       if (hostRoundEndTimer) { clearTimeout(hostRoundEndTimer); hostRoundEndTimer = null; }
@@ -1472,7 +2525,7 @@
     }
 
     setInterval(() => {
-      if (!isHost || isOffline || !roomState) return;
+      if (appMode !== "trap" || !isHost || isOffline || !roomState) return;
       if (roomState.phase === "build" && Date.now() >= roomState.phaseEndTime) {
         startRacePhaseHost();
       } else if (roomState.phase === "race" && Date.now() >= roomState.phaseEndTime) {
@@ -1482,7 +2535,6 @@
       }
     }, 1000);
 
-    // ==================== HER DALGA SÜRPRİZ KUTU & İNŞA FAZI ====================
     function enterBuildPhaseLocal() {
       me.placedThisRound = false;
       selectedItemKey = null;
@@ -1603,6 +2655,7 @@
     });
 
     canvas.addEventListener("click", () => {
+      if (appMode !== "trap") return;
       if (!roomState || roomState.phase !== "build") return;
       if (!selectedItemKey || me.placedThisRound) return;
 
@@ -1635,7 +2688,6 @@
       }
     });
 
-    // ==================== YARIŞ FAZI & DUVARA TUTUNMALI FİZİK ====================
     function startOfflineRace() {
       roomState.phase = "race";
       roomState.phaseEndTime = Date.now() + 60000;
@@ -1682,7 +2734,9 @@
       }
       keys[e.code] = true;
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
-        e.preventDefault();
+        if (document.activeElement?.tagName !== "INPUT") {
+          e.preventDefault();
+        }
       }
     });
     window.addEventListener("keyup", (e) => { keys[e.code] = false; });
@@ -1748,7 +2802,6 @@
       return (Date.now() % 2800) < 1300;
     }
 
-    // ==================== DİNAMİK ÇOK OYUNCULU KAMERA ====================
     function updateCamera() {
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
       const worldH = 520;
@@ -1907,7 +2960,6 @@
         }
       }
 
-      // Duvara Tutunma (Wall Cling)
       me.wallDir = 0;
       if (!me.grounded) {
         const leftProbe = { x: me.x - 2, y: me.y + 4, w: 3, h: me.h - 8 };
@@ -1936,7 +2988,6 @@
       if (me.grounded) me.coyote = 6;
       else if (me.coyote > 0) me.coyote--;
 
-      // Zıplama & Duvar Zıplaması
       if (jumpBuffer > 0) {
         if (me.coyote > 0) {
           me.vy = -10.8;
@@ -2034,7 +3085,6 @@
         return;
       }
 
-      // Bitiş Bayrağına Ulaşma
       if (rectIntersect(me, cfg.flagRect)) {
         me.finished = true;
         me.vx = 0;
@@ -2087,8 +3137,7 @@
       }
     }
 
-    // ==================== ÇİZİM ====================
-    function draw() {
+    function drawTrapGame() {
       animTick += 0.045;
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
 
@@ -2135,7 +3184,6 @@
         }
       }
 
-      // Başlangıç Çiftlik Çiti
       ctx.fillStyle = "#92400e";
       ctx.fillRect(22, 368, 6, 32);
       ctx.fillRect(54, 368, 6, 32);
@@ -2144,7 +3192,6 @@
       ctx.fillRect(16, 374, 82, 5);
       ctx.fillRect(16, 386, 82, 5);
 
-      // Damalı Bitiş Bayrağı
       const flag = cfg.flagRect;
       ctx.fillStyle = "#78350f";
       ctx.fillRect(flag.x + 6, flag.y, 6, flag.h);
@@ -2165,7 +3212,6 @@
         }
       }
 
-      // Sabit Çimenli Platformlar
       const topSet = new Set(cfg.staticBlocks.map(b => `${b.gx},${b.gy}`));
       cfg.staticBlocks.forEach(b => {
         const x = b.gx * TILE;
@@ -2189,7 +3235,6 @@
         }
       });
 
-      // Yerleştirilen Düz Platformlar ve Tuzaklar
       sawAngle += 0.16;
       const laserOn = isLaserActive();
       const objs = roomState?.objects || {};
@@ -2307,7 +3352,6 @@
         }
       });
 
-      // İnşa Modunda Fare Önizlemesi
       if (roomState?.phase === "build" && selectedItemKey && !me.placedThisRound) {
         const { gx, gy } = getAdjustedBuildOrigin(hoverGrid.gx, hoverGrid.gy, selectedItemKey);
         if (gy >= 0 && gy < ROWS) {
@@ -2323,7 +3367,6 @@
         }
       }
 
-      // Hayvan Karakterleri
       if (roomState?.phase === "race") {
         Object.values(remotePlayers).forEach(rp => {
           if (!rp || !rp.alive) return;
@@ -2352,7 +3395,6 @@
         }
       }
 
-      // Parçacıklar
       particles.forEach(p => {
         ctx.globalAlpha = Math.max(0, p.life / 35);
         ctx.fillStyle = p.color;
@@ -2362,7 +3404,6 @@
 
       ctx.restore();
 
-      // Test Modunda Ölünce "EZİKLER!" Uyarısı
       if (eziklerFlashTimer > 0) {
         ctx.fillStyle = "rgba(153, 27, 27, 0.92)";
         ctx.beginPath();
@@ -2545,8 +3586,9 @@
     }
 
     function updatePhaseHeader() {
+      if (appMode !== "trap") return;
       const el = document.getElementById("phaseInfo");
-      if (!roomState) { el.textContent = "Ana Menü"; return; }
+      if (!roomState) { el.textContent = "Tuzak Parkuru"; return; }
       const remMs = isHost ? Math.max(0, roomState.phaseEndTime - Date.now()) : clientRemainingMs;
       const rem = Math.ceil(remMs / 1000);
       const mapTag = roomState.maxPlayers === 4 ? "Uzun Map" : "Kısa Map";
@@ -2567,6 +3609,7 @@
     }
 
     function updateScoreboardUI() {
+      if (appMode !== "trap") return;
       const sb = document.getElementById("scoreboard");
       if (!roomState || !roomState.players) return;
       const list = Object.values(roomState.players).sort((a, b) => (b.score || 0) - (a.score || 0));
@@ -2629,9 +3672,20 @@
       });
     }
 
+    // ==================== ANA OYUN DÖNGÜSÜ ====================
     function gameLoop() {
-      updatePhysics();
-      draw();
+      if (appMode === "car") {
+        updateCarGame();
+        drawCarGame();
+      } else if (appMode === "trap") {
+        updatePhysics();
+        drawTrapGame();
+      } else {
+        // Ana seçim ekranı arkasında canlı asfalt animasyonu
+        carState.sirenTick += 0.08;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       requestAnimationFrame(gameLoop);
     }
     requestAnimationFrame(gameLoop);

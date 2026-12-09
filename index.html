@@ -64,7 +64,7 @@
       position: relative;
       width: 960px;
       max-width: 100%;
-      aspect-ratio: 960 / 520;
+      min-height: 520px;
       background: #1e293b;
       border: 2px solid #334155;
       border-radius: 12px;
@@ -73,14 +73,14 @@
     }
     canvas {
       width: 100%;
-      height: 100%;
+      height: 520px;
       display: block;
       cursor: crosshair;
     }
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.96);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -88,6 +88,7 @@
       padding: 20px;
       text-align: center;
       gap: 14px;
+      overflow-y: auto;
       z-index: 10;
     }
     .hidden { display: none !important; }
@@ -148,6 +149,9 @@
       display: flex;
       gap: 10px;
       align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 95%;
       z-index: 5;
     }
     .item-btn {
@@ -190,9 +194,9 @@
   <div class="container">
     <div class="top-bar">
       <div class="scoreboard" id="scoreboard">
-        <span style="color:#94a3b8; font-size:13px;">Oda bekleniyor...</span>
+        <span style="color:#4ade80; font-size:13px; font-weight:700;">Oyun Hazır • Mod Seçin</span>
       </div>
-      <div class="phase-info" id="phaseInfo">Menü</div>
+      <div class="phase-info" id="phaseInfo">Ana Menü</div>
     </div>
 
     <div class="game-wrapper">
@@ -254,8 +258,8 @@
     const ctx = canvas.getContext("2d");
 
     const TILE = 40;
-    const COLS = 24; // 960 / 40
-    const ROWS = 13; // 520 / 40
+    const COLS = 24;
+    const ROWS = 13;
     const TOTAL_ROUNDS = 5;
     const ROOM_PREFIX = "tr-okul-oda-v1-";
 
@@ -265,4 +269,766 @@
       block:   { name: "Taş Blok",     color: "#64748b", desc: "Güvenli zemin" },
       spike:   { name: "Diken",        color: "#ef4444", desc: "Değeni eler" },
       saw:     { name: "Testere",      color: "#f97316", desc: "Dönen bıçak" },
-      bounce:  { name: "Zıplama Yayı", color: "#a855f7", desc: "Yükseğe f
+      bounce:  { name: "Zıplama Yayı", color: "#a855f7", desc: "Yükseğe fırlatır" },
+      crumble: { name: "Çöken Taş",    color: "#d97706", desc: "Basınca kırılır" },
+      ice:     { name: "Buz Bloğu",    color: "#67e8f9", desc: "Kaygan zemin" }
+    };
+
+    const STATIC_BLOCKS = [
+      { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
+      { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
+      { gx: 11, gy: 9 }, { gx: 12, gy: 9 },
+      { gx: 21, gy: 6 }, { gx: 22, gy: 6 }, { gx: 23, gy: 6 },
+      { gx: 21, gy: 7 }, { gx: 22, gy: 7 }, { gx: 23, gy: 7 }
+    ];
+
+    const START_POS = { x: 45, y: 340 };
+    const FLAG_RECT = { x: 22 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 };
+
+    let peer = null;
+    let hostConn = null;
+    let clientConns = {};
+    let isHost = false;
+    let isOffline = false;
+    let roomCode = null;
+    let myId = "local";
+    let myName = "Oyuncu";
+
+    let roomState = null;
+    let clientRemainingMs = 0;
+    let remotePlayers = {};
+    let buildChoices = [];
+    let selectedItemKey = null;
+    let hoverGrid = { gx: -1, gy: -1 };
+    let crumbledTimers = {};
+    let keys = {};
+    let lastSyncTime = 0;
+    let sawAngle = 0;
+    let lastKnownPhase = "";
+    let lastKnownRound = 0;
+
+    let me = {
+      x: START_POS.x, y: START_POS.y,
+      vx: 0, vy: 0, w: 26, h: 32,
+      grounded: false, coyote: 0,
+      alive: true, finished: false,
+      placedThisRound: false
+    };
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedNick = localStorage.getItem("trap_race_nick");
+      if (savedNick) document.getElementById("nickInput").value = savedNick;
+    });
+
+    function getNick() {
+      const val = document.getElementById("nickInput").value.trim();
+      myName = val || ("Oyuncu" + Math.floor(10 + Math.random() * 89));
+      localStorage.setItem("trap_race_nick", myName);
+      return myName;
+    }
+
+    function setMenuStatus(msg) {
+      document.getElementById("menuStatus").textContent = msg;
+    }
+
+    function setMenuButtonsDisabled(disabled) {
+      document.getElementById("btnCreate2").disabled = disabled;
+      document.getElementById("btnCreate4").disabled = disabled;
+      document.getElementById("btnJoin").disabled = disabled;
+    }
+
+    function cleanupNetwork() {
+      if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+      Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
+      clientConns = {};
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    }
+
+    const ICE_CONFIG = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
+
+    function createRoom(maxPlayers, attempt = 0) {
+      if (typeof Peer === "undefined") {
+        setMenuStatus("Bağlantı kütüphanesi yüklenemedi. İnternetini kontrol et veya Test Modunu kullan.");
+        return;
+      }
+      if (attempt > 5) {
+        setMenuStatus("Oda oluşturulamadı, tekrar dene.");
+        setMenuButtonsDisabled(false);
+        return;
+      }
+
+      getNick();
+      cleanupNetwork();
+      isOffline = false;
+      isHost = true;
+      setMenuButtonsDisabled(true);
+      setMenuStatus("Oda kuruluyor...");
+
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const fullId = ROOM_PREFIX + code;
+
+      peer = new Peer(fullId, { debug: 0, config: ICE_CONFIG });
+
+      peer.on("open", (id) => {
+        setMenuButtonsDisabled(false);
+        setMenuStatus("");
+        roomCode = code;
+        myId = id;
+
+        roomState = {
+          maxPlayers: maxPlayers,
+          hostId: myId,
+          phase: "lobby",
+          round: 1,
+          phaseEndTime: 0,
+          objects: {},
+          players: {
+            [myId]: {
+              id: myId,
+              name: myName,
+              color: PLAYER_COLORS[0],
+              score: 0,
+              x: START_POS.x,
+              y: START_POS.y,
+              alive: true,
+              finished: false,
+              finishTime: 0,
+              placed: false,
+              killedBy: "",
+              lastRoundGain: 0
+            }
+          }
+        };
+
+        lastKnownPhase = "";
+        lastKnownRound = 0;
+        applyStateLocally(roomState, 0);
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("data", (msg) => handleHostMessage(conn, msg));
+        conn.on("close", () => {
+          delete clientConns[conn.peer];
+          if (roomState && roomState.players[conn.peer]) {
+            delete roomState.players[conn.peer];
+            broadcastState();
+            checkHostTransitions();
+          }
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          createRoom(maxPlayers, attempt + 1);
+        } else {
+          setMenuButtonsDisabled(false);
+          setMenuStatus("Bağlantı hatası: " + err.type);
+        }
+      });
+    }
+
+    function joinRoom() {
+      if (typeof Peer === "undefined") {
+        setMenuStatus("Bağlantı kütüphanesi yüklenemedi.");
+        return;
+      }
+      const code = document.getElementById("roomCodeInput").value.trim();
+      if (code.length !== 4) {
+        setMenuStatus("Lütfen 4 haneli oda kodunu yaz.");
+        return;
+      }
+
+      getNick();
+      cleanupNetwork();
+      isOffline = false;
+      isHost = false;
+      roomCode = code;
+      setMenuButtonsDisabled(true);
+      setMenuStatus("Odaya bağlanılıyor...");
+
+      peer = new Peer(undefined, { debug: 0, config: ICE_CONFIG });
+
+      const timeoutTimer = setTimeout(() => {
+        if (!hostConn || !hostConn.open) {
+          setMenuButtonsDisabled(false);
+          setMenuStatus("Oda bulunamadı veya kurucu yanıt vermiyor.");
+          cleanupNetwork();
+        }
+      }, 9000);
+
+      peer.on("open", (id) => {
+        myId = id;
+        hostConn = peer.connect(ROOM_PREFIX + code, { reliable: true });
+
+        hostConn.on("open", () => {
+          clearTimeout(timeoutTimer);
+          setMenuButtonsDisabled(false);
+          setMenuStatus("");
+          hostConn.send({ type: "join", name: myName });
+        });
+
+        hostConn.on("data", (msg) => {
+          if (msg.type === "error") {
+            alert(msg.msg);
+            leaveRoom();
+          } else if (msg.type === "state") {
+            applyStateLocally(msg.state, msg.remainingMs);
+          }
+        });
+
+        hostConn.on("close", () => {
+          if (roomState) {
+            alert("Oda kurucusu bağlantıyı kapattı.");
+            leaveRoom();
+          }
+        });
+      });
+
+      peer.on("error", (err) => {
+        clearTimeout(timeoutTimer);
+        setMenuButtonsDisabled(false);
+        setMenuStatus("Odaya bağlanılamadı (" + err.type + "). Kodu kontrol et.");
+      });
+    }
+
+    function leaveRoom() {
+      cleanupNetwork();
+      roomCode = null;
+      roomState = null;
+      isOffline = false;
+      remotePlayers = {};
+      document.getElementById("buildBar").classList.add("hidden");
+      document.getElementById("scoreboard").innerHTML = `<span style="color:#4ade80; font-size:13px; font-weight:700;">Oyun Hazır • Mod Seçin</span>`;
+      showOverlay("menuOverlay");
+    }
+
+    function startOfflineTest() {
+      getNick();
+      cleanupNetwork();
+      isOffline = true;
+      isHost = true;
+      roomCode = "TEST";
+      myId = "local";
+      roomState = {
+        maxPlayers: 1,
+        hostId: myId,
+        phase: "build",
+        round: 1,
+        phaseEndTime: Date.now() + 999999,
+        objects: {},
+        players: {
+          [myId]: { id: myId, name: myName, color: PLAYER_COLORS[0], score: 0, alive: true, finished: false, placed: false }
+        }
+      };
+      showOverlay(null);
+      updateScoreboardUI();
+      enterBuildPhaseLocal();
+    }
+
+    function handleHostMessage(conn, msg) {
+      if (!isHost || !roomState) return;
+      const pid = conn.peer;
+
+      if (msg.type === "join") {
+        const count = Object.keys(roomState.players).length;
+        if (roomState.phase !== "lobby") {
+          conn.send({ type: "error", msg: "Bu odada oyun çoktan başlamış!" });
+          return;
+        }
+        if (count >= roomState.maxPlayers) {
+          conn.send({ type: "error", msg: "Oda dolu! (" + count + "/" + roomState.maxPlayers + ")" });
+          return;
+        }
+
+        clientConns[pid] = conn;
+        const usedColors = Object.values(roomState.players).map(p => p.color);
+        const color = PLAYER_COLORS.find(c => !usedColors.includes(c)) || PLAYER_COLORS[count % 4];
+
+        roomState.players[pid] = {
+          id: pid,
+          name: String(msg.name || "Oyuncu").slice(0, 12),
+          color: color,
+          score: 0,
+          x: START_POS.x,
+          y: START_POS.y,
+          alive: true,
+          finished: false,
+          finishTime: 0,
+          placed: false,
+          killedBy: "",
+          lastRoundGain: 0
+        };
+        broadcastState();
+      }
+      else if (msg.type === "place") {
+        if (roomState.phase !== "build") return;
+        const p = roomState.players[pid];
+        if (!p || p.placed) return;
+        const { gx, gy, itemType } = msg;
+        if (!ITEM_TYPES[itemType] || !isCellValidForBuild(gx, gy)) return;
+
+        const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+        roomState.objects[objId] = { gx, gy, type: itemType, ownerId: pid, ownerName: p.name };
+        p.placed = true;
+        broadcastState();
+        checkHostTransitions();
+      }
+      else if (msg.type === "move") {
+        const p = roomState.players[pid];
+        if (p && roomState.phase === "race" && p.alive && !p.finished) {
+          p.x = msg.x;
+          p.y = msg.y;
+        }
+      }
+      else if (msg.type === "died") {
+        const p = roomState.players[pid];
+        if (p && roomState.phase === "race" && p.alive && !p.finished) {
+          p.alive = false;
+          p.killedBy = msg.killedBy || "";
+          broadcastState();
+          checkHostTransitions();
+        }
+      }
+      else if (msg.type === "finished") {
+        const p = roomState.players[pid];
+        if (p && roomState.phase === "race" && p.alive && !p.finished) {
+          p.finished = true;
+          p.finishTime = Date.now();
+          broadcastState();
+          checkHostTransitions();
+        }
+      }
+    }
+
+    function broadcastState() {
+      if (!isHost || isOffline || !roomState) return;
+      const remMs = Math.max(0, roomState.phaseEndTime - Date.now());
+      applyStateLocally(roomState, remMs);
+
+      const packet = { type: "state", state: roomState, remainingMs: remMs };
+      Object.values(clientConns).forEach(conn => {
+        if (conn.open) {
+          try { conn.send(packet); } catch (e) {}
+        }
+      });
+    }
+
+    function applyStateLocally(state, remMs) {
+      roomState = state;
+      clientRemainingMs = remMs;
+
+      const players = roomState.players || {};
+      const pIds = Object.keys(players);
+
+      pIds.forEach(pid => {
+        if (pid !== myId) {
+          if (!remotePlayers[pid]) {
+            remotePlayers[pid] = { x: players[pid].x, y: players[pid].y };
+          }
+          remotePlayers[pid].targetX = players[pid].x;
+          remotePlayers[pid].targetY = players[pid].y;
+          remotePlayers[pid].data = players[pid];
+        }
+      });
+      Object.keys(remotePlayers).forEach(pid => {
+        if (!players[pid]) delete remotePlayers[pid];
+      });
+
+      updateScoreboardUI();
+
+      if (roomState.phase !== lastKnownPhase || roomState.round !== lastKnownRound) {
+        lastKnownPhase = roomState.phase;
+        lastKnownRound = roomState.round;
+        onPhaseChanged(roomState.phase);
+      }
+
+      if (roomState.phase === "lobby") {
+        document.getElementById("displayRoomCode").textContent = roomCode;
+        document.getElementById("lobbyTitle").textContent =
+          `${roomState.maxPlayers} Kişilik Oda (${pIds.length}/${roomState.maxPlayers})`;
+
+        document.getElementById("lobbyPlayerList").innerHTML = pIds.map(pid => {
+          const p = players[pid];
+          return `<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:#0f172a; border-radius:6px;">
+            <span><span class="dot" style="background:${p.color}; margin-right:8px;"></span><b>${p.name}</b></span>
+            <span style="font-size:12px; color:#94a3b8;">${pid === roomState.hostId ? "Kurucu" : "Hazır"}</span>
+          </div>`;
+        }).join("");
+
+        const startBtn = document.getElementById("startGameBtn");
+        if (isHost) {
+          startBtn.classList.remove("hidden");
+          startBtn.disabled = pIds.length < 2;
+          startBtn.textContent = pIds.length < 2 ? "En Az 2 Oyuncu Bekleniyor..." : "Oyunu Başlat!";
+        } else {
+          startBtn.classList.add("hidden");
+        }
+      }
+    }
+
+    function onPhaseChanged(phase) {
+      if (phase === "lobby") {
+        showOverlay("lobbyOverlay");
+        document.getElementById("buildBar").classList.add("hidden");
+      } else if (phase === "build") {
+        showOverlay(null);
+        enterBuildPhaseLocal();
+      } else if (phase === "race") {
+        showOverlay(null);
+        document.getElementById("buildBar").classList.add("hidden");
+        enterRacePhaseLocal();
+      } else if (phase === "round_end" || phase === "game_over") {
+        document.getElementById("buildBar").classList.add("hidden");
+        showRoundSummary(phase === "game_over");
+      }
+    }
+
+    function hostStartGame() {
+      if (!isHost || !roomState) return;
+      roomState.phase = "build";
+      roomState.round = 1;
+      roomState.phaseEndTime = Date.now() + 15000;
+      roomState.objects = {};
+      Object.values(roomState.players).forEach(p => {
+        p.score = 0;
+        p.placed = false;
+        p.lastRoundGain = 0;
+      });
+      broadcastState();
+    }
+
+    function checkHostTransitions() {
+      if (!isHost || isOffline || !roomState) return;
+      const pList = Object.values(roomState.players || {});
+      if (pList.length === 0) return;
+
+      if (roomState.phase === "build") {
+        if (pList.every(p => p.placed)) {
+          startRacePhaseHost();
+        }
+      } else if (roomState.phase === "race") {
+        if (pList.every(p => !p.alive || p.finished)) {
+          finishRacePhaseHost();
+        }
+      }
+    }
+
+    function startRacePhaseHost() {
+      roomState.phase = "race";
+      roomState.phaseEndTime = Date.now() + 30000;
+      Object.values(roomState.players).forEach(p => {
+        p.x = START_POS.x;
+        p.y = START_POS.y;
+        p.alive = true;
+        p.finished = false;
+        p.finishTime = 0;
+        p.killedBy = "";
+      });
+      broadcastState();
+    }
+
+    function finishRacePhaseHost() {
+      const players = roomState.players || {};
+      const pIds = Object.keys(players);
+
+      const finishers = pIds
+        .filter(pid => players[pid].finished)
+        .sort((a, b) => players[a].finishTime - players[b].finishTime);
+
+      const rankPoints = [30, 20, 10, 5];
+      const added = {};
+      pIds.forEach(pid => added[pid] = 0);
+
+      const everyoneFinished = finishers.length === pIds.length && pIds.length > 1;
+      finishers.forEach((pid, idx) => {
+        const pts = rankPoints[idx] || 5;
+        added[pid] += everyoneFinished ? Math.floor(pts / 2) : pts;
+      });
+
+      pIds.forEach(victimId => {
+        const killerId = players[victimId].killedBy;
+        if (killerId && killerId !== victimId && added[killerId] !== undefined) {
+          added[killerId] += 10;
+        }
+      });
+
+      pIds.forEach(pid => {
+        players[pid].score = (players[pid].score || 0) + added[pid];
+        players[pid].lastRoundGain = added[pid];
+      });
+
+      const isFinal = roomState.round >= TOTAL_ROUNDS;
+      roomState.phase = isFinal ? "game_over" : "round_end";
+      roomState.phaseEndTime = Date.now() + 5000;
+      broadcastState();
+
+      if (!isFinal) {
+        setTimeout(() => {
+          if (isHost && roomState && roomState.phase === "round_end") {
+            roomState.phase = "build";
+            roomState.round += 1;
+            roomState.phaseEndTime = Date.now() + 15000;
+            Object.values(roomState.players).forEach(p => { p.placed = false; });
+            broadcastState();
+          }
+        }, 5000);
+      }
+    }
+
+    setInterval(() => {
+      if (!isHost || isOffline || !roomState) return;
+      if (roomState.phase === "build" && Date.now() >= roomState.phaseEndTime) {
+        startRacePhaseHost();
+      } else if (roomState.phase === "race") {
+        if (Date.now() >= roomState.phaseEndTime) {
+          finishRacePhaseHost();
+        } else {
+          broadcastState();
+        }
+      }
+    }, 50);
+
+    function enterBuildPhaseLocal() {
+      me.placedThisRound = false;
+      const allKeys = Object.keys(ITEM_TYPES);
+      buildChoices = allKeys.sort(() => 0.5 - Math.random()).slice(0, 3);
+      selectedItemKey = buildChoices[0];
+
+      const bar = document.getElementById("buildBar");
+      bar.classList.remove("hidden");
+      renderBuildBar();
+    }
+
+    function renderBuildBar() {
+      const bar = document.getElementById("buildBar");
+      if (me.placedThisRound && !isOffline) {
+        bar.innerHTML = `<span style="color:#4ade80; font-weight:700; padding:6px 12px;">✓ Tuzağın konuldu! Diğer oyuncular bekleniyor...</span>`;
+        return;
+      }
+
+      let html = buildChoices.map(key => {
+        const item = ITEM_TYPES[key];
+        const sel = key === selectedItemKey ? "selected" : "";
+        return `<div class="item-btn ${sel}" onclick="selectBuildItem('${key}')">
+          <span style="color:${item.color}; font-weight:800;">${item.name}</span>
+          <span style="font-size:11px; color:#94a3b8;">${item.desc}</span>
+        </div>`;
+      }).join("");
+
+      if (isOffline) {
+        html += `<button class="btn-green" onclick="startOfflineRace()" style="margin-left:8px;">Yarışı Başlat ▶</button>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    function selectBuildItem(key) {
+      selectedItemKey = key;
+      renderBuildBar();
+    }
+
+    function isCellValidForBuild(gx, gy) {
+      if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
+      if (gx <= 3 && gy >= 8 && gy <= 11) return false;
+      if (gx >= 20 && gy >= 4 && gy <= 7) return false;
+      if (STATIC_BLOCKS.some(b => b.gx === gx && b.gy === gy)) return false;
+
+      const objs = roomState?.objects || {};
+      if (Object.values(objs).some(o => o.gx === gx && o.gy === gy)) return false;
+      return true;
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      hoverGrid.gx = Math.floor(((e.clientX - rect.left) * scaleX) / TILE);
+      hoverGrid.gy = Math.floor(((e.clientY - rect.top) * scaleY) / TILE);
+    });
+
+    canvas.addEventListener("click", () => {
+      if (!roomState || roomState.phase !== "build") return;
+      if (me.placedThisRound && !isOffline) return;
+      const { gx, gy } = hoverGrid;
+      if (!isCellValidForBuild(gx, gy)) return;
+
+      if (isOffline) {
+        const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+        roomState.objects[objId] = { gx, gy, type: selectedItemKey, ownerId: myId, ownerName: myName };
+        const allKeys = Object.keys(ITEM_TYPES);
+        buildChoices = allKeys.sort(() => 0.5 - Math.random()).slice(0, 3);
+        selectedItemKey = buildChoices[0];
+        renderBuildBar();
+      } else if (isHost) {
+        me.placedThisRound = true;
+        renderBuildBar();
+        const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+        roomState.objects[objId] = { gx, gy, type: selectedItemKey, ownerId: myId, ownerName: myName };
+        roomState.players[myId].placed = true;
+        broadcastState();
+        checkHostTransitions();
+      } else {
+        me.placedThisRound = true;
+        renderBuildBar();
+        if (hostConn && hostConn.open) {
+          hostConn.send({ type: "place", gx, gy, itemType: selectedItemKey });
+        }
+      }
+    });
+
+    function startOfflineRace() {
+      roomState.phase = "race";
+      roomState.phaseEndTime = Date.now() + 60000;
+      document.getElementById("buildBar").classList.add("hidden");
+      enterRacePhaseLocal();
+    }
+
+    function enterRacePhaseLocal() {
+      me.x = START_POS.x;
+      me.y = START_POS.y;
+      me.vx = 0;
+      me.vy = 0;
+      me.alive = true;
+      me.finished = false;
+      crumbledTimers = {};
+    }
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    function getActiveSolids() {
+      const list = STATIC_BLOCKS.map(b => ({
+        x: b.gx * TILE, y: b.gy * TILE, w: TILE, h: TILE, kind: "solid", key: `${b.gx},${b.gy}`
+      }));
+
+      const objs = roomState?.objects || {};
+      Object.values(objs).forEach(o => {
+        const key = `${o.gx},${o.gy}`;
+        if (["block", "ice", "crumble"].includes(o.type)) {
+          const breakTime = crumbledTimers[key];
+          if (!breakTime || Date.now() < breakTime) {
+            list.push({
+              x: o.gx * TILE, y: o.gy * TILE, w: TILE, h: TILE,
+              kind: o.type, key
+            });
+          }
+        }
+      });
+      return list;
+    }
+
+    function rectIntersect(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function updatePhysics() {
+      if (!roomState || roomState.phase !== "race") return;
+      if (!me.alive || me.finished) return;
+
+      const solids = getActiveSolids();
+
+      let onIce = false;
+      const feetBox = { x: me.x + 2, y: me.y + me.h, w: me.w - 4, h: 3 };
+      for (const s of solids) {
+        if (rectIntersect(feetBox, s)) {
+          if (s.kind === "ice") onIce = true;
+          if (s.kind === "crumble" && !crumbledTimers[s.key]) {
+            crumbledTimers[s.key] = Date.now() + 500;
+          }
+        }
+      }
+
+      const moveLeft = keys["KeyA"] || keys["ArrowLeft"];
+      const moveRight = keys["KeyD"] || keys["ArrowRight"];
+      const maxSpeed = 4.6;
+      const accel = onIce ? 0.18 : 0.75;
+      const friction = onIce ? 0.97 : 0.78;
+
+      if (moveLeft) me.vx = Math.max(me.vx - accel, -maxSpeed);
+      else if (moveRight) me.vx = Math.min(me.vx + accel, maxSpeed);
+      else me.vx *= friction;
+
+      if (Math.abs(me.vx) < 0.05) me.vx = 0;
+
+      me.x += me.vx;
+      if (me.x < 0) { me.x = 0; me.vx = 0; }
+      if (me.x + me.w > canvas.width) { me.x = canvas.width - me.w; me.vx = 0; }
+
+      for (const s of solids) {
+        if (rectIntersect(me, s)) {
+          if (me.vx > 0) me.x = s.x - me.w;
+          else if (me.vx < 0) me.x = s.x + s.w;
+          me.vx = 0;
+        }
+      }
+
+      if (me.grounded) me.coyote = 6;
+      else if (me.coyote > 0) me.coyote--;
+
+      const jumpPressed = keys["KeyW"] || keys["ArrowUp"] || keys["Space"];
+      if (jumpPressed && me.coyote > 0) {
+        me.vy = -10.8;
+        me.grounded = false;
+        me.coyote = 0;
+      }
+
+      me.vy += 0.52;
+      if (me.vy > 13) me.vy = 13;
+
+      me.y += me.vy;
+      me.grounded = false;
+
+      for (const s of solids) {
+        if (rectIntersect(me, s)) {
+          if (me.vy > 0) {
+            me.y = s.y - me.h;
+            me.vy = 0;
+            me.grounded = true;
+          } else if (me.vy < 0) {
+            me.y = s.y + s.h;
+            me.vy = 0;
+          }
+        }
+      }
+
+      const objs = roomState.objects || {};
+      for (const o of Object.values(objs)) {
+        const ox = o.gx * TILE;
+        const oy = o.gy * TILE;
+
+        if (o.type === "bounce") {
+          const pad = { x: ox + 4, y: oy + 20, w: TILE - 8, h: 20 };
+          if (rectIntersect(me, pad)) {
+            me.vy = -15.8;
+            me.grounded = false;
+          }
+        } else if (o.type === "spike") {
+          const hurt = { x: ox + 8, y: oy + 14, w: TILE - 16, h: TILE - 16 };
+          if (rectIntersect(me, hurt)) {
+            killMe(o.ownerId);
+            return;
+          }
+        } else if (o.type === "saw") {
+          const hurt = { x: ox + 6, y: oy + 6, w: TILE - 12, h: TILE - 12 };
+          if (rectIntersect(me, hurt)) {
+            killMe(o.ownerId);
+            return;
+          }
+        }
+      }
+
+      if (me.y > canvas.height + 20) {
+        killMe(null);
+        return;
+      }
+
+      if (rectIntersect(me,

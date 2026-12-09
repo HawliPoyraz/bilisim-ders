@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bilişim Projesi - 2D Fizik Simülasyonu</title>
-  <!-- Kurulumsuz P2P Bağlantı Kütüphanesi (Yedekli CDN) -->
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
-          onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';"></script>
+  <!-- Kurulumsuz WebSocket Bağlantı Kütüphanesi (Yedekli CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"
+          onerror="this.onerror=null;this.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body {
@@ -240,6 +240,7 @@
         <div class="card" id="lobbyPlayerList"></div>
         <div class="btn-row" style="width:100%; max-width:440px;">
           <button class="btn-green hidden" id="startGameBtn" onclick="hostStartGame()">Oyunu Başlat</button>
+          <button class="btn-amber hidden" id="soloStartBtn" onclick="hostStartGame()">Tek Başına Başlat</button>
           <button class="btn-gray" onclick="leaveRoom()">Odadan Çık</button>
         </div>
       </div>
@@ -261,7 +262,13 @@
     const COLS = 24;
     const ROWS = 13;
     const TOTAL_ROUNDS = 5;
-    const ROOM_PREFIX = "tr-okul-oda-v1-";
+
+    // Yedekli Ücretsiz WebSocket Sunucuları
+    const BROKERS = [
+      "wss://broker.emqx.io:8084/mqtt",
+      "wss://broker.hivemq.com:8884/mqtt"
+    ];
+    const TOPIC_ROOT = "tr-fizik-sim-2026/";
 
     const PLAYER_COLORS = ["#38bdf8", "#f43f5e", "#22c55e", "#eab308"];
 
@@ -285,15 +292,17 @@
     const START_POS = { x: 45, y: 340 };
     const FLAG_RECT = { x: 22 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 };
 
-    let peer = null;
-    let hostConn = null;
-    let clientConns = {};
+    // Ağ Değişkenleri
+    let mqttClient = null;
+    let connectTimer = null;
+    let joinRetryTimer = null;
     let isHost = false;
     let isOffline = false;
     let roomCode = null;
-    let myId = "local";
+    let myId = "u_" + Math.random().toString(36).substring(2, 10);
     let myName = "Oyuncu";
 
+    // Oyun Durumu
     let roomState = null;
     let clientRemainingMs = 0;
     let remotePlayers = {};
@@ -338,30 +347,74 @@
     }
 
     function cleanupNetwork() {
-      if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
-      Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
-      clientConns = {};
-      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+      if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+        mqttClient = null;
+      }
     }
 
-    const ICE_CONFIG = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    };
-
-    function createRoom(maxPlayers, attempt = 0) {
-      if (typeof Peer === "undefined") {
-        setMenuStatus("Bağlantı kütüphanesi yüklenemedi. İnternetini kontrol et veya Test Modunu kullan.");
+    function connectBrokerWithFallback(brokerIdx, willPayload, onConnected) {
+      if (typeof mqtt === "undefined") {
+        setMenuStatus("Bağlantı modülü yükleniyor, 1 saniye bekle...");
+        setTimeout(() => connectBrokerWithFallback(brokerIdx, willPayload, onConnected), 600);
         return;
       }
-      if (attempt > 5) {
-        setMenuStatus("Oda oluşturulamadı, tekrar dene.");
+
+      if (brokerIdx >= BROKERS.length) {
         setMenuButtonsDisabled(false);
+        setMenuStatus("Sunuculara ulaşılamadı. İnternetini kontrol et veya Test Modunu aç.");
         return;
       }
 
+      const url = BROKERS[brokerIdx];
+      let connected = false;
+
+      const client = mqtt.connect(url, {
+        clientId: "tr_" + Math.random().toString(16).slice(2, 10),
+        clean: true,
+        connectTimeout: 4000,
+        reconnectPeriod: 2000,
+        will: willPayload
+      });
+      mqttClient = client;
+
+      connectTimer = setTimeout(() => {
+        if (!connected) {
+          try { client.end(true); } catch (e) {}
+          setMenuStatus("Yedek sunucuya geçiliyor...");
+          connectBrokerWithFallback(brokerIdx + 1, willPayload, onConnected);
+        }
+      }, 4200);
+
+      client.on("connect", () => {
+        if (connected) return;
+        connected = true;
+        clearTimeout(connectTimer);
+        onConnected(client);
+      });
+
+      client.on("error", () => {
+        if (!connected) {
+          clearTimeout(connectTimer);
+          try { client.end(true); } catch (e) {}
+          connectBrokerWithFallback(brokerIdx + 1, willPayload, onConnected);
+        }
+      });
+    }
+
+    function sendToHost(payload) {
+      if (mqttClient && mqttClient.connected && roomCode) {
+        mqttClient.publish(TOPIC_ROOT + roomCode + "/to-host", JSON.stringify({
+          ...payload,
+          senderId: myId
+        }));
+      }
+    }
+
+    // ==================== ODA KURMA (HOST) ====================
+    function createRoom(maxPlayers) {
       getNick();
       cleanupNetwork();
       isOffline = false;
@@ -370,15 +423,26 @@
       setMenuStatus("Oda kuruluyor...");
 
       const code = String(Math.floor(1000 + Math.random() * 9000));
-      const fullId = ROOM_PREFIX + code;
+      roomCode = code;
 
-      peer = new Peer(fullId, { debug: 0, config: ICE_CONFIG });
+      const willMsg = {
+        topic: TOPIC_ROOT + code + "/state",
+        payload: JSON.stringify({ type: "host_closed" }),
+        qos: 0,
+        retain: false
+      };
 
-      peer.on("open", (id) => {
+      connectBrokerWithFallback(0, willMsg, (client) => {
         setMenuButtonsDisabled(false);
         setMenuStatus("");
-        roomCode = code;
-        myId = id;
+
+        client.subscribe(TOPIC_ROOT + code + "/to-host");
+        client.on("message", (topic, raw) => {
+          try {
+            const msg = JSON.parse(raw.toString());
+            handleHostMessage(msg);
+          } catch (e) {}
+        });
 
         roomState = {
           maxPlayers: maxPlayers,
@@ -407,36 +471,12 @@
 
         lastKnownPhase = "";
         lastKnownRound = 0;
-        applyStateLocally(roomState, 0);
-      });
-
-      peer.on("connection", (conn) => {
-        conn.on("data", (msg) => handleHostMessage(conn, msg));
-        conn.on("close", () => {
-          delete clientConns[conn.peer];
-          if (roomState && roomState.players[conn.peer]) {
-            delete roomState.players[conn.peer];
-            broadcastState();
-            checkHostTransitions();
-          }
-        });
-      });
-
-      peer.on("error", (err) => {
-        if (err.type === "unavailable-id") {
-          createRoom(maxPlayers, attempt + 1);
-        } else {
-          setMenuButtonsDisabled(false);
-          setMenuStatus("Bağlantı hatası: " + err.type);
-        }
+        broadcastState();
       });
     }
 
+    // ==================== ODAYA KATILMA (CLIENT) ====================
     function joinRoom() {
-      if (typeof Peer === "undefined") {
-        setMenuStatus("Bağlantı kütüphanesi yüklenemedi.");
-        return;
-      }
       const code = document.getElementById("roomCodeInput").value.trim();
       if (code.length !== 4) {
         setMenuStatus("Lütfen 4 haneli oda kodunu yaz.");
@@ -451,52 +491,70 @@
       setMenuButtonsDisabled(true);
       setMenuStatus("Odaya bağlanılıyor...");
 
-      peer = new Peer(undefined, { debug: 0, config: ICE_CONFIG });
+      const willMsg = {
+        topic: TOPIC_ROOT + code + "/to-host",
+        payload: JSON.stringify({ type: "leave", senderId: myId }),
+        qos: 0,
+        retain: false
+      };
 
-      const timeoutTimer = setTimeout(() => {
-        if (!hostConn || !hostConn.open) {
-          setMenuButtonsDisabled(false);
-          setMenuStatus("Oda bulunamadı veya kurucu yanıt vermiyor.");
-          cleanupNetwork();
-        }
-      }, 9000);
+      connectBrokerWithFallback(0, willMsg, (client) => {
+        client.subscribe(TOPIC_ROOT + code + "/state");
 
-      peer.on("open", (id) => {
-        myId = id;
-        hostConn = peer.connect(ROOM_PREFIX + code, { reliable: true });
+        let joinedConfirmed = false;
 
-        hostConn.on("open", () => {
-          clearTimeout(timeoutTimer);
-          setMenuButtonsDisabled(false);
-          setMenuStatus("");
-          hostConn.send({ type: "join", name: myName });
+        client.on("message", (topic, raw) => {
+          try {
+            const msg = JSON.parse(raw.toString());
+            if (msg.type === "host_closed") {
+              alert("Oda kurucusu oyundan ayrıldı.");
+              leaveRoom();
+              return;
+            }
+            if (msg.type === "error" && msg.targetId === myId) {
+              alert(msg.msg);
+              leaveRoom();
+              return;
+            }
+            if (msg.type === "state") {
+              if (!joinedConfirmed && msg.state?.players?.[myId]) {
+                joinedConfirmed = true;
+                clearInterval(joinRetryTimer);
+                setMenuButtonsDisabled(false);
+                setMenuStatus("");
+              }
+              if (joinedConfirmed) {
+                applyStateLocally(msg.state, msg.remainingMs);
+              }
+            }
+          } catch (e) {}
         });
 
-        hostConn.on("data", (msg) => {
-          if (msg.type === "error") {
-            alert(msg.msg);
-            leaveRoom();
-          } else if (msg.type === "state") {
-            applyStateLocally(msg.state, msg.remainingMs);
+        // Katılma isteğini gönder ve onay gelene kadar 1.2 sn'de bir tekrarla
+        sendToHost({ type: "join", name: myName });
+        let tries = 0;
+        joinRetryTimer = setInterval(() => {
+          if (joinedConfirmed) {
+            clearInterval(joinRetryTimer);
+            return;
           }
-        });
-
-        hostConn.on("close", () => {
-          if (roomState) {
-            alert("Oda kurucusu bağlantıyı kapattı.");
-            leaveRoom();
+          tries++;
+          if (tries > 8) {
+            clearInterval(joinRetryTimer);
+            setMenuButtonsDisabled(false);
+            setMenuStatus("Oda bulunamadı! Kodu kontrol edip tekrar dene.");
+            cleanupNetwork();
+            return;
           }
-        });
-      });
-
-      peer.on("error", (err) => {
-        clearTimeout(timeoutTimer);
-        setMenuButtonsDisabled(false);
-        setMenuStatus("Odaya bağlanılamadı (" + err.type + "). Kodu kontrol et.");
+          sendToHost({ type: "join", name: myName });
+        }, 1200);
       });
     }
 
     function leaveRoom() {
+      if (!isHost && mqttClient && mqttClient.connected && roomCode) {
+        sendToHost({ type: "leave" });
+      }
       cleanupNetwork();
       roomCode = null;
       roomState = null;
@@ -507,13 +565,13 @@
       showOverlay("menuOverlay");
     }
 
+    // ==================== TEK KİŞİLİK TEST MODU ====================
     function startOfflineTest() {
       getNick();
       cleanupNetwork();
       isOffline = true;
       isHost = true;
       roomCode = "TEST";
-      myId = "local";
       roomState = {
         maxPlayers: 1,
         hostId: myId,
@@ -530,22 +588,28 @@
       enterBuildPhaseLocal();
     }
 
-    function handleHostMessage(conn, msg) {
+    // ==================== HOST MESAJ İŞLEME ====================
+    function handleHostMessage(msg) {
       if (!isHost || !roomState) return;
-      const pid = conn.peer;
+      const pid = msg.senderId;
+      if (!pid) return;
 
       if (msg.type === "join") {
+        // Zaten odadaysa sadece güncel durumu yayınla
+        if (roomState.players[pid]) {
+          broadcastState();
+          return;
+        }
         const count = Object.keys(roomState.players).length;
         if (roomState.phase !== "lobby") {
-          conn.send({ type: "error", msg: "Bu odada oyun çoktan başlamış!" });
+          publishHostError(pid, "Bu odada oyun çoktan başlamış!");
           return;
         }
         if (count >= roomState.maxPlayers) {
-          conn.send({ type: "error", msg: "Oda dolu! (" + count + "/" + roomState.maxPlayers + ")" });
+          publishHostError(pid, "Oda dolu! (" + count + "/" + roomState.maxPlayers + ")");
           return;
         }
 
-        clientConns[pid] = conn;
         const usedColors = Object.values(roomState.players).map(p => p.color);
         const color = PLAYER_COLORS.find(c => !usedColors.includes(c)) || PLAYER_COLORS[count % 4];
 
@@ -564,6 +628,13 @@
           lastRoundGain: 0
         };
         broadcastState();
+      }
+      else if (msg.type === "leave") {
+        if (roomState.players[pid]) {
+          delete roomState.players[pid];
+          broadcastState();
+          checkHostTransitions();
+        }
       }
       else if (msg.type === "place") {
         if (roomState.phase !== "build") return;
@@ -605,19 +676,31 @@
       }
     }
 
+    function publishHostError(targetId, text) {
+      if (mqttClient && mqttClient.connected && roomCode) {
+        mqttClient.publish(TOPIC_ROOT + roomCode + "/state", JSON.stringify({
+          type: "error",
+          targetId,
+          msg: text
+        }));
+      }
+    }
+
     function broadcastState() {
       if (!isHost || isOffline || !roomState) return;
       const remMs = Math.max(0, roomState.phaseEndTime - Date.now());
       applyStateLocally(roomState, remMs);
 
-      const packet = { type: "state", state: roomState, remainingMs: remMs };
-      Object.values(clientConns).forEach(conn => {
-        if (conn.open) {
-          try { conn.send(packet); } catch (e) {}
-        }
-      });
+      if (mqttClient && mqttClient.connected && roomCode) {
+        mqttClient.publish(TOPIC_ROOT + roomCode + "/state", JSON.stringify({
+          type: "state",
+          state: roomState,
+          remainingMs: remMs
+        }));
+      }
     }
 
+    // ==================== DURUM GÜNCELLEME ====================
     function applyStateLocally(state, remMs) {
       roomState = state;
       clientRemainingMs = remMs;
@@ -661,12 +744,16 @@
         }).join("");
 
         const startBtn = document.getElementById("startGameBtn");
+        const soloBtn = document.getElementById("soloStartBtn");
         if (isHost) {
           startBtn.classList.remove("hidden");
           startBtn.disabled = pIds.length < 2;
-          startBtn.textContent = pIds.length < 2 ? "En Az 2 Oyuncu Bekleniyor..." : "Oyunu Başlat!";
+          startBtn.textContent = pIds.length < 2 ? "Oyuncu Bekleniyor..." : "Oyunu Başlat!";
+          if (pIds.length < 2) soloBtn.classList.remove("hidden");
+          else soloBtn.classList.add("hidden");
         } else {
           startBtn.classList.add("hidden");
+          soloBtn.classList.add("hidden");
         }
       }
     }
@@ -688,6 +775,7 @@
       }
     }
 
+    // ==================== HOST TUR YÖNETİMİ ====================
     function hostStartGame() {
       if (!isHost || !roomState) return;
       roomState.phase = "build";
@@ -791,8 +879,9 @@
           broadcastState();
         }
       }
-    }, 50);
+    }, 55);
 
+    // ==================== İNŞA FAZI ====================
     function enterBuildPhaseLocal() {
       me.placedThisRound = false;
       const allKeys = Object.keys(ITEM_TYPES);
@@ -874,12 +963,11 @@
       } else {
         me.placedThisRound = true;
         renderBuildBar();
-        if (hostConn && hostConn.open) {
-          hostConn.send({ type: "place", gx, gy, itemType: selectedItemKey });
-        }
+        sendToHost({ type: "place", gx, gy, itemType: selectedItemKey });
       }
     });
 
+    // ==================== YARIŞ FAZI VE FİZİK ====================
     function startOfflineRace() {
       roomState.phase = "race";
       roomState.phaseEndTime = Date.now() + 60000;
@@ -1031,4 +1119,270 @@
         return;
       }
 
-      if (rectIntersect(me,
+      if (rectIntersect(me, FLAG_RECT)) {
+        me.finished = true;
+        if (isOffline) {
+          alert("Tebrikler, bitişe ulaştın! Yeni tuzak eklemek için inşa moduna dönülüyor.");
+          roomState.phase = "build";
+          enterBuildPhaseLocal();
+        } else if (isHost) {
+          const p = roomState.players[myId];
+          p.x = Math.round(me.x);
+          p.y = Math.round(me.y);
+          p.finished = true;
+          p.finishTime = Date.now();
+          broadcastState();
+          checkHostTransitions();
+        } else {
+          sendToHost({ type: "finished" });
+        }
+        return;
+      }
+
+      if (!isOffline && Date.now() - lastSyncTime > 50) {
+        lastSyncTime = Date.now();
+        if (isHost) {
+          const p = roomState.players[myId];
+          if (p) { p.x = Math.round(me.x); p.y = Math.round(me.y); }
+        } else {
+          sendToHost({ type: "move", x: Math.round(me.x), y: Math.round(me.y) });
+        }
+      }
+    }
+
+    function killMe(killerId) {
+      me.alive = false;
+      if (isOffline) {
+        setTimeout(() => enterRacePhaseLocal(), 600);
+      } else if (isHost) {
+        const p = roomState.players[myId];
+        if (p) {
+          p.alive = false;
+          p.killedBy = killerId || "";
+        }
+        broadcastState();
+        checkHostTransitions();
+      } else {
+        sendToHost({ type: "died", killedBy: killerId || "" });
+      }
+    }
+
+    // ==================== ÇİZİM ====================
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = roomState?.phase === "build" ? "rgba(148, 163, 184, 0.16)" : "rgba(148, 163, 184, 0.05)";
+      ctx.lineWidth = 1;
+      for (let c = 0; c <= COLS; c++) {
+        ctx.beginPath(); ctx.moveTo(c * TILE, 0); ctx.lineTo(c * TILE, canvas.height); ctx.stroke();
+      }
+      for (let r = 0; r <= ROWS; r++) {
+        ctx.beginPath(); ctx.moveTo(0, r * TILE); ctx.lineTo(canvas.width, r * TILE); ctx.stroke();
+      }
+
+      ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
+      ctx.fillRect(0, canvas.height - 14, canvas.width, 14);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("BAŞLANGIÇ", 24, 392);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(FLAG_RECT.x, FLAG_RECT.y, 4, FLAG_RECT.h);
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.moveTo(FLAG_RECT.x + 4, FLAG_RECT.y);
+      ctx.lineTo(FLAG_RECT.x + 34, FLAG_RECT.y + 14);
+      ctx.lineTo(FLAG_RECT.x + 4, FLAG_RECT.y + 28);
+      ctx.fill();
+
+      STATIC_BLOCKS.forEach(b => {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(b.gx * TILE, b.gy * TILE, TILE, TILE);
+        ctx.strokeStyle = "#475569";
+        ctx.strokeRect(b.gx * TILE, b.gy * TILE, TILE, TILE);
+      });
+
+      sawAngle += 0.14;
+      const objs = roomState?.objects || {};
+      Object.values(objs).forEach(o => {
+        const x = o.gx * TILE;
+        const y = o.gy * TILE;
+        const key = `${o.gx},${o.gy}`;
+
+        if (o.type === "block") {
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = "#94a3b8";
+          ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        } else if (o.type === "ice") {
+          ctx.fillStyle = "#67e8f9";
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "rgba(255,255,255,0.4)";
+          ctx.fillRect(x + 4, y + 4, TILE - 16, 6);
+        } else if (o.type === "crumble") {
+          const bt = crumbledTimers[key];
+          if (!bt || Date.now() < bt) {
+            ctx.fillStyle = bt ? "#f59e0b" : "#b45309";
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.strokeStyle = "#fef3c7";
+            ctx.setLineDash([4, 4]);
+            ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+            ctx.setLineDash([]);
+          }
+        } else if (o.type === "bounce") {
+          ctx.fillStyle = "#475569";
+          ctx.fillRect(x + 6, y + 32, TILE - 12, 8);
+          ctx.fillStyle = "#a855f7";
+          ctx.fillRect(x + 4, y + 20, TILE - 8, 10);
+        } else if (o.type === "spike") {
+          ctx.fillStyle = "#ef4444";
+          for (let i = 0; i < 3; i++) {
+            const sx = x + 4 + i * 11;
+            ctx.beginPath();
+            ctx.moveTo(sx, y + TILE);
+            ctx.lineTo(sx + 5, y + 12);
+            ctx.lineTo(sx + 10, y + TILE);
+            ctx.fill();
+          }
+        } else if (o.type === "saw") {
+          ctx.save();
+          ctx.translate(x + TILE / 2, y + TILE / 2);
+          ctx.rotate(sawAngle);
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          const teeth = 8;
+          for (let i = 0; i < teeth * 2; i++) {
+            const r = i % 2 === 0 ? 18 : 11;
+            const a = (i * Math.PI) / teeth;
+            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      });
+
+      if (roomState?.phase === "build" && (!me.placedThisRound || isOffline)) {
+        const { gx, gy } = hoverGrid;
+        if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
+          const valid = isCellValidForBuild(gx, gy);
+          ctx.fillStyle = valid ? "rgba(74, 222, 128, 0.35)" : "rgba(239, 68, 68, 0.35)";
+          ctx.fillRect(gx * TILE, gy * TILE, TILE, TILE);
+          ctx.strokeStyle = valid ? "#4ade80" : "#ef4444";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(gx * TILE, gy * TILE, TILE, TILE);
+        }
+      }
+
+      if (roomState?.phase === "race") {
+        Object.values(remotePlayers).forEach(rp => {
+          if (!rp.data || !rp.data.alive) return;
+          rp.x += (rp.targetX - rp.x) * 0.35;
+          rp.y += (rp.targetY - rp.y) * 0.35;
+          drawCharacter(rp.x, rp.y, rp.data.color, rp.data.name, rp.data.finished);
+        });
+
+        if (me.alive) {
+          const myColor = roomState?.players?.[myId]?.color || PLAYER_COLORS[0];
+          drawCharacter(me.x, me.y, myColor, myName, me.finished);
+        }
+      }
+
+      updatePhaseHeader();
+    }
+
+    function drawCharacter(x, y, color, name, finished) {
+      ctx.globalAlpha = finished ? 0.55 : 1;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x, y, me.w, me.h, 6);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(x + 15, y + 7, 4, 5);
+      ctx.fillRect(x + 21, y + 7, 4, 5);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(name, x + me.w / 2, y - 6);
+      ctx.textAlign = "left";
+      ctx.globalAlpha = 1;
+    }
+
+    function updatePhaseHeader() {
+      const el = document.getElementById("phaseInfo");
+      if (!roomState) { el.textContent = "Ana Menü"; return; }
+      const remMs = isHost ? Math.max(0, roomState.phaseEndTime - Date.now()) : clientRemainingMs;
+      const rem = Math.ceil(remMs / 1000);
+
+      if (roomState.phase === "lobby") {
+        el.textContent = `Oda Kodu: ${roomCode}`;
+      } else if (roomState.phase === "build") {
+        el.textContent = isOffline
+          ? "Test Modu: Tuzak Koy & Yarış"
+          : `Tur ${roomState.round}/${TOTAL_ROUNDS} • Tuzak Koy (${rem}s)`;
+      } else if (roomState.phase === "race") {
+        el.textContent = `Tur ${roomState.round}/${TOTAL_ROUNDS} • YARIŞ! (${rem}s)`;
+      } else if (roomState.phase === "round_end") {
+        el.textContent = `Tur ${roomState.round} Sonucu`;
+      } else if (roomState.phase === "game_over") {
+        el.textContent = "Oyun Bitti!";
+      }
+    }
+
+    function updateScoreboardUI() {
+      const sb = document.getElementById("scoreboard");
+      if (!roomState || !roomState.players) return;
+      const list = Object.values(roomState.players).sort((a, b) => (b.score || 0) - (a.score || 0));
+      sb.innerHTML = list.map(p => `
+        <div class="player-badge" style="border-color:${p.color};">
+          <span class="dot" style="background:${p.color};"></span>
+          <span>${p.name}:</span>
+          <span style="color:#facc15;">${p.score || 0}p</span>
+        </div>
+      `).join("");
+    }
+
+    function showRoundSummary(isFinal) {
+      showOverlay("roundOverlay");
+      const players = Object.values(roomState.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+      document.getElementById("roundTitle").textContent = isFinal
+        ? `🏆 Şampiyon: ${players[0]?.name || ""}!`
+        : `Tur ${roomState.round} Tamamlandı!`;
+
+      document.getElementById("roundSummary").innerHTML = players.map((p, i) => `
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#0f172a; border-radius:6px; border-left:4px solid ${p.color};">
+          <span><b>#${i + 1} ${p.name}</b></span>
+          <span>
+            ${!isFinal && p.lastRoundGain ? `<span style="color:#4ade80; margin-right:8px;">+${p.lastRoundGain}</span>` : ""}
+            <b style="color:#facc15;">${p.score || 0} Puan</b>
+          </span>
+        </div>
+      `).join("");
+
+      const restartBtn = document.getElementById("restartGameBtn");
+      if (isFinal && isHost) restartBtn.classList.remove("hidden");
+      else restartBtn.classList.add("hidden");
+    }
+
+    function showOverlay(id) {
+      ["menuOverlay", "lobbyOverlay", "roundOverlay"].forEach(oid => {
+        const el = document.getElementById(oid);
+        if (oid === id) el.classList.remove("hidden");
+        else el.classList.add("hidden");
+      });
+    }
+
+    function gameLoop() {
+      updatePhysics();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

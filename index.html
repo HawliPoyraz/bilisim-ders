@@ -199,14 +199,14 @@
       flex-wrap: wrap;
       justify-content: center;
       width: 100%;
-      max-width: 560px;
+      max-width: 580px;
     }
     .crate-card {
       background: #1e293b;
       border: 2px solid #475569;
       border-radius: 12px;
       padding: 14px 12px;
-      width: 162px;
+      width: 170px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
@@ -218,6 +218,24 @@
       transform: translateY(-4px);
       border-color: #facc15;
       box-shadow: 0 8px 20px rgba(250, 204, 21, 0.25);
+    }
+    .crate-card.safe-card {
+      border-color: #22c55e;
+      background: linear-gradient(180deg, #172a28, #1e293b);
+    }
+    .mini-blocks {
+      display: flex;
+      gap: 3px;
+      height: 34px;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-block-cell {
+      width: 24px;
+      height: 24px;
+      background: linear-gradient(180deg, #22c55e 0%, #22c55e 28%, #b45309 29%, #92400e 100%);
+      border: 1.5px solid #fef3c7;
+      border-radius: 4px;
     }
 
     .build-bar {
@@ -299,13 +317,13 @@
 
       <!-- SÜRPRİZ KUTU EKRANI -->
       <div class="overlay hidden" id="crateOverlay" style="z-index: 8;">
-        <h2 id="crateTitle">Tur 1 • Eşya Kutusu Açılıyor!</h2>
+        <h2 id="crateTitle">Dalga 1 • Eşya Kutusu Açılıyor!</h2>
         <div id="crateClosedView" style="display:flex; flex-direction:column; align-items:center; gap:10px;">
           <div class="crate-box" onclick="revealCrateItems()">🎁</div>
           <p>Kutuya tıkla veya açılmasını bekle...</p>
         </div>
         <div id="crateOpenView" class="hidden" style="display:flex; flex-direction:column; align-items:center; gap:12px;">
-          <p style="color:#facc15; font-weight:700;">Kutudan çıkanlardan MAKSİMUM 1 TANESİNİ seç!</p>
+          <p id="crateWaveHint" style="color:#facc15; font-weight:700;">Kutudan çıkanlardan MAKSİMUM 1 TANESİNİ seç!</p>
           <div class="crate-cards" id="crateCards"></div>
         </div>
       </div>
@@ -313,7 +331,7 @@
       <!-- ANA MENÜ -->
       <div class="overlay" id="menuOverlay">
         <h1>TAVUK & AT PARKURU</h1>
-        <p>Kutudan çıkan tuzakları kur, duvarlara tutunup zıpla ve rakiplerinden önce bayrağa ulaş!</p>
+        <p>Kutudan çıkan tuzakları veya düz platformları kur, duvarlara tutunup zıpla ve bayrağa ulaş!</p>
 
         <div class="card">
           <div style="text-align:left; font-size:12px; color:#94a3b8; font-weight:700;">KARAKTERİNİ SEÇ:</div>
@@ -359,7 +377,7 @@
           💀 EZİKLER! 💀
           <span class="ezikler-sub">Kimse bölümü geçemedi!</span>
         </div>
-        <h2 id="roundTitle">Tur Bitti!</h2>
+        <h2 id="roundTitle">Dalga Bitti!</h2>
         <div class="card" id="roundSummary"></div>
         <button class="btn-amber hidden" id="restartGameBtn" onclick="hostStartGame()" style="max-width:260px;">Tekrar Oyna</button>
       </div>
@@ -380,7 +398,6 @@
     ];
     const TOPIC_ROOT = "uch-parkur-tr-2026/";
 
-    // Ultimate Chicken Horse Tarzı Hayvan Karakterleri (İsimsiz)
     const ANIMALS = {
       chicken: { id: "chicken", label: "Tavuk", emoji: "🐔", color: "#f8fafc", badgeColor: "#f87171" },
       horse:   { id: "horse",   label: "At",    emoji: "🐴", color: "#b45309", badgeColor: "#fb923c" },
@@ -389,83 +406,197 @@
     };
     const ANIMAL_KEYS = Object.keys(ANIMALS);
 
+    // Düz Tuzaksız Platformlar (1, 2 ve 3 blok) + Tuzaklar
     const ITEM_TYPES = {
-      block:   { name: "Ahşap Blok",   icon: "📦", color: "#d97706", desc: "Üstüne bas & duvara tutun" },
-      spike:   { name: "Diken",        icon: "🔺", color: "#ef4444", desc: "Değeni anında eler" },
-      saw:     { name: "Testere",      icon: "⚙️", color: "#f97316", desc: "Dönen ölümcül bıçak" },
-      bounce:  { name: "Zıplama Yayı", icon: "🟣", color: "#c084fc", desc: "Çok yükseğe fırlatır" },
-      crumble: { name: "Çöken Tahta",  icon: "⏳", color: "#fbbf24", desc: "Basınca 0.5sn sonra kırılır" },
-      ice:     { name: "Buz Bloğu",    icon: "🧊", color: "#38bdf8", desc: "Kaygan (duvara tutunulmaz)" },
-      laser:   { name: "Lazer Tuzak",  icon: "⚡", color: "#fb7185", desc: "Aralıklı dikey lazer atar" }
+      block1: {
+        name: "1'li Düz Blok",
+        icon: "🟫",
+        color: "#4ade80",
+        safe: true,
+        blockCount: 1,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Tuzaksız tekli zemin (1 blok)"
+      },
+      block2: {
+        name: "2'li Düz Platform",
+        icon: "🟧",
+        color: "#4ade80",
+        safe: true,
+        blockCount: 2,
+        cells: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }],
+        desc: "Tuzaksız düz zemin (2 blok)"
+      },
+      block3: {
+        name: "3'lü Düz Köprü",
+        icon: "🟨",
+        color: "#4ade80",
+        safe: true,
+        blockCount: 3,
+        cells: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 2, dy: 0 }],
+        desc: "Tuzaksız geniş köprü (3 blok)"
+      },
+      spike: {
+        name: "Diken",
+        icon: "🔺",
+        color: "#ef4444",
+        safe: false,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Değeni anında eler"
+      },
+      saw: {
+        name: "Testere",
+        icon: "⚙️",
+        color: "#f97316",
+        safe: false,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Dönen ölümcül bıçak"
+      },
+      bounce: {
+        name: "Zıplama Yayı",
+        icon: "🟣",
+        color: "#c084fc",
+        safe: false,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Çok yükseğe fırlatır"
+      },
+      crumble: {
+        name: "Çöken Tahta",
+        icon: "⏳",
+        color: "#fbbf24",
+        safe: false,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Basınca 0.5sn sonra kırılır"
+      },
+      ice: {
+        name: "Buz Bloğu",
+        icon: "🧊",
+        color: "#38bdf8",
+        safe: false,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Kaygan (duvara tutunulmaz)"
+      },
+      laser: {
+        name: "Lazer Tuzak",
+        icon: "⚡",
+        color: "#fb7185",
+        safe: false,
+        cells: [{ dx: 0, dy: 0 }],
+        desc: "Aralıklı dikey lazer atar"
+      }
     };
+
+    const TRAP_KEYS = Object.keys(ITEM_TYPES).filter(k => !ITEM_TYPES[k].safe);
+
+    // Dalga (Tur) ilerledikçe 3 blok şansı düşer; 2 ve 1 blok aralarda gelmeye devam eder
+    function getWavePlatformWeights(round) {
+      if (round <= 1) return { block3: 55, block2: 30, block1: 15, extraSafeChance: 0.16 };
+      if (round === 2) return { block3: 32, block2: 43, block1: 25, extraSafeChance: 0.08 };
+      if (round === 3) return { block3: 15, block2: 45, block1: 40, extraSafeChance: 0.0 };
+      if (round === 4) return { block3: 6,  block2: 39, block1: 55, extraSafeChance: 0.0 };
+      return                  { block3: 2,  block2: 33, block1: 65, extraSafeChance: 0.0 };
+    }
+
+    function rollSafePlatformForWave(round) {
+      const w = getWavePlatformWeights(round);
+      const roll = Math.random() * 100;
+      if (roll < w.block3) return "block3";
+      if (roll < w.block3 + w.block2) return "block2";
+      return "block1";
+    }
+
+    function generateCrateChoices(round) {
+      // 1) Her kutuda EN AZ 1 TANE düz tuzaksız platform garanti
+      const guaranteedSafe = rollSafePlatformForWave(round);
+      const chosen = [guaranteedSafe];
+
+      // 2) Diğer 2 slot ağırlıklı olarak tuzak; ilk dalgalarda düşük ihtimalle 2'li veya 1'li eklenebilir
+      const w = getWavePlatformWeights(round);
+      const shuffledTraps = [...TRAP_KEYS].sort(() => 0.5 - Math.random());
+
+      for (let slot = 0; slot < 2; slot++) {
+        if (Math.random() < w.extraSafeChance) {
+          const smallSafe = Math.random() < 0.45 ? "block2" : "block1";
+          if (!chosen.includes(smallSafe)) {
+            chosen.push(smallSafe);
+            continue;
+          }
+        }
+        const nextTrap = shuffledTraps.find(t => !chosen.includes(t));
+        if (nextTrap) chosen.push(nextTrap);
+      }
+
+      return chosen.sort(() => 0.5 - Math.random());
+    }
 
     const START_POS = { x: 45, y: 340 };
 
-    // 3 Kişilik Kısa Harita, 4 Kişilik Uzun Harita (Duvar zıplamasına uygun duvarlarla)
     function getMapConfig(maxPlayers) {
       if (maxPlayers === 4) {
-        const cols = 34; // 1360px Uzun Harita
+        const cols = 34;
         return {
           cols,
           worldWidth: cols * TILE,
           label: "Uzun Harita (4 Kişilik)",
           flagRect: { x: 32 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
           staticBlocks: [
-            // Başlangıç
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
-            // Ada 1
             { gx: 8, gy: 9 }, { gx: 9, gy: 9 },
-            // Duvar Zıplaması Kulesi 1
             { gx: 14, gy: 5 }, { gx: 14, gy: 6 }, { gx: 14, gy: 7 }, { gx: 14, gy: 8 },
-            // Ada 2
             { gx: 19, gy: 8 }, { gx: 20, gy: 8 },
-            // Duvar Zıplaması Kulesi 2
             { gx: 25, gy: 4 }, { gx: 25, gy: 5 }, { gx: 25, gy: 6 }, { gx: 25, gy: 7 },
-            // Bitiş
             { gx: 31, gy: 6 }, { gx: 32, gy: 6 }, { gx: 33, gy: 6 },
             { gx: 31, gy: 7 }, { gx: 32, gy: 7 }, { gx: 33, gy: 7 }
           ]
         };
       } else if (maxPlayers === 3) {
-        const cols = 20; // 800px Kısa Harita
+        const cols = 20;
         return {
           cols,
           worldWidth: cols * TILE,
           label: "Kısa Harita (3 Kişilik)",
           flagRect: { x: 18 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
           staticBlocks: [
-            // Başlangıç
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
-            // Orta Ada + Duvar Zıplaması Bloğu
             { gx: 8, gy: 9 }, { gx: 9, gy: 9 },
             { gx: 12, gy: 5 }, { gx: 12, gy: 6 }, { gx: 12, gy: 7 },
-            // Bitiş
             { gx: 17, gy: 6 }, { gx: 18, gy: 6 }, { gx: 19, gy: 6 },
             { gx: 17, gy: 7 }, { gx: 18, gy: 7 }, { gx: 19, gy: 7 }
           ]
         };
       } else {
-        const cols = 22; // 880px 2 Kişilik Kısa Harita
+        const cols = 22;
         return {
           cols,
           worldWidth: cols * TILE,
           label: "Kısa Harita (2 Kişilik)",
           flagRect: { x: 20 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
           staticBlocks: [
-            // Başlangıç
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
-            // Orta Ada + Duvar Zıplaması Bloğu
             { gx: 9, gy: 9 }, { gx: 10, gy: 9 },
             { gx: 14, gy: 5 }, { gx: 14, gy: 6 }, { gx: 14, gy: 7 },
-            // Bitiş
             { gx: 19, gy: 6 }, { gx: 20, gy: 6 }, { gx: 21, gy: 6 },
             { gx: 19, gy: 7 }, { gx: 20, gy: 7 }, { gx: 21, gy: 7 }
           ]
         };
       }
+    }
+
+    // Çoklu Blok Yardımcıları
+    function getOccupiedCells(gx, gy, itemType) {
+      const def = ITEM_TYPES[itemType];
+      const cells = def?.cells || [{ dx: 0, dy: 0 }];
+      return cells.map(c => ({ gx: gx + c.dx, gy: gy + c.dy }));
+    }
+
+    function getAdjustedBuildOrigin(gx, gy, itemType) {
+      const cfg = getMapConfig(roomState?.maxPlayers || 3);
+      const def = ITEM_TYPES[itemType];
+      const maxDx = def ? Math.max(...def.cells.map(c => c.dx)) : 0;
+      const clampedGx = Math.max(0, Math.min(cfg.cols - 1 - maxDx, gx));
+      return { gx: clampedGx, gy };
     }
 
     // Ağ Değişkenleri
@@ -495,7 +626,6 @@
     let sawAngle = 0;
     let animTick = 0;
 
-    // Dinamik Çok Oyunculu Kamera (Pozisyon + Zoom)
     let camX = 0;
     let camY = 0;
     let camZoom = 1;
@@ -864,7 +994,7 @@
         const p = roomState.players[pid];
         if (!p || p.placed) return;
         const { gx, gy, itemType } = msg;
-        if (!ITEM_TYPES[itemType] || !isCellValidForBuild(gx, gy)) return;
+        if (!ITEM_TYPES[itemType] || !isCellValidForBuild(gx, gy, itemType)) return;
 
         const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
         roomState.objects[objId] = { gx, gy, type: itemType, ownerId: pid };
@@ -1153,17 +1283,17 @@
       }
     }, 55);
 
-    // ==================== HER TUR SÜRPRİZ KUTU & İNŞA FAZI ====================
+    // ==================== HER DALGA SÜRPRİZ KUTU & İNŞA FAZI ====================
     function enterBuildPhaseLocal() {
       me.placedThisRound = false;
       selectedItemKey = null;
       crateRevealed = false;
 
-      const allKeys = Object.keys(ITEM_TYPES);
-      buildChoices = allKeys.sort(() => 0.5 - Math.random()).slice(0, 3);
+      const currentWave = roomState?.round || 1;
+      buildChoices = generateCrateChoices(currentWave);
 
       document.getElementById("buildBar").classList.add("hidden");
-      document.getElementById("crateTitle").textContent = `Tur ${roomState.round} • Sürpriz Kutu Açılıyor!`;
+      document.getElementById("crateTitle").textContent = `Dalga ${currentWave} • Sürpriz Kutu Açılıyor!`;
       document.getElementById("crateClosedView").classList.remove("hidden");
       document.getElementById("crateOpenView").classList.add("hidden");
       document.getElementById("crateOverlay").classList.remove("hidden");
@@ -1182,14 +1312,23 @@
       document.getElementById("crateClosedView").classList.add("hidden");
       document.getElementById("crateOpenView").classList.remove("hidden");
 
+      const currentWave = roomState?.round || 1;
+      const w = getWavePlatformWeights(currentWave);
+      document.getElementById("crateWaveHint").innerHTML =
+        `MAKSİMUM 1 EŞYA SEÇ! <span style="font-size:12px; color:#94a3b8; font-weight:600;">(Dalga ${currentWave} • 3'lü Köprü Şansı: %${w.block3})</span>`;
+
       const cardsEl = document.getElementById("crateCards");
       cardsEl.innerHTML = buildChoices.map(key => {
         const item = ITEM_TYPES[key];
-        return `<div class="crate-card" onclick="pickCrateItem('${key}')">
-          <div style="font-size:34px;">${item.icon}</div>
-          <div style="color:${item.color}; font-weight:800; font-size:15px;">${item.name}</div>
-          <div style="font-size:12px; color:#94a3b8;">${item.desc}</div>
-          <div style="margin-top:4px; background:#0f172a; color:#facc15; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:700;">Bunu Seç (1 Adet)</div>
+        const visualHtml = item.safe
+          ? `<div class="mini-blocks">${Array.from({ length: item.blockCount }).map(() => `<div class="mini-block-cell"></div>`).join("")}</div>`
+          : `<div style="font-size:32px; height:34px; line-height:34px;">${item.icon}</div>`;
+
+        return `<div class="crate-card ${item.safe ? "safe-card" : ""}" onclick="pickCrateItem('${key}')">
+          ${visualHtml}
+          <div style="color:${item.color}; font-weight:800; font-size:14px;">${item.name}</div>
+          <div style="font-size:11px; color:#94a3b8;">${item.desc}</div>
+          <div style="margin-top:4px; background:#0f172a; color:#facc15; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:700;">Bunu Seç (1 Hak)</div>
         </div>`;
       }).join("");
     }
@@ -1213,7 +1352,7 @@
         if (isOffline) {
           bar.innerHTML = `
             <span style="color:#4ade80; font-weight:700;">✓ 1 Eşya Yerleştirildi!</span>
-            <button class="btn-amber" onclick="enterBuildPhaseLocal()" style="flex:none;">Yeni Kutu Aç 🎁</button>
+            <button class="btn-amber" onclick="nextTestWave()" style="flex:none;">Sonraki Dalga Kutusu 🎁</button>
             <button class="btn-green" onclick="startOfflineRace()" style="flex:none;">Yarışı Başlat ▶</button>
           `;
         } else {
@@ -1226,19 +1365,33 @@
       bar.innerHTML = `
         <span style="font-size:22px;">${item.icon}</span>
         <span style="font-weight:800; color:${item.color};">${item.name}</span>
-        <span style="font-size:12px; color:#cbd5e1;">Haritada bir kareye tıkla (Kalan Hak: <b>1</b>)</span>
+        <span style="font-size:12px; color:#cbd5e1;">Haritada bir yere tıkla (Kalan Hak: <b>1</b>)</span>
       `;
     }
 
-    function isCellValidForBuild(gx, gy) {
-      const cfg = getMapConfig(roomState?.maxPlayers || 3);
-      if (gx < 0 || gx >= cfg.cols || gy < 0 || gy >= ROWS) return false;
-      if (gx <= 3 && gy >= 8 && gy <= 11) return false;
-      if (gx >= cfg.cols - 4 && gy >= 4 && gy <= 7) return false;
-      if (cfg.staticBlocks.some(b => b.gx === gx && b.gy === gy)) return false;
+    function nextTestWave() {
+      roomState.round += 1;
+      enterBuildPhaseLocal();
+    }
 
+    function isCellValidForBuild(gx, gy, itemType) {
+      const cfg = getMapConfig(roomState?.maxPlayers || 3);
+      const targetCells = getOccupiedCells(gx, gy, itemType);
+
+      // Mevcut yerleştirilmiş tüm karelerin kümesini oluştur
+      const occupiedSet = new Set();
       const objs = roomState?.objects || {};
-      if (Object.values(objs).some(o => o.gx === gx && o.gy === gy)) return false;
+      Object.values(objs).forEach(o => {
+        getOccupiedCells(o.gx, o.gy, o.type).forEach(c => occupiedSet.add(`${c.gx},${c.gy}`));
+      });
+
+      for (const c of targetCells) {
+        if (c.gx < 0 || c.gx >= cfg.cols || c.gy < 0 || c.gy >= ROWS) return false;
+        if (c.gx <= 3 && c.gy >= 8 && c.gy <= 11) return false;
+        if (c.gx >= cfg.cols - 4 && c.gy >= 4 && c.gy <= 7) return false;
+        if (cfg.staticBlocks.some(b => b.gx === c.gx && b.gy === c.gy)) return false;
+        if (occupiedSet.has(`${c.gx},${c.gy}`)) return false;
+      }
       return true;
     }
 
@@ -1253,10 +1406,14 @@
     canvas.addEventListener("click", () => {
       if (!roomState || roomState.phase !== "build") return;
       if (!selectedItemKey || me.placedThisRound) return;
-      const { gx, gy } = hoverGrid;
-      if (!isCellValidForBuild(gx, gy)) return;
 
-      spawnParticles(gx * TILE + 20, gy * TILE + 20, ITEM_TYPES[selectedItemKey].color, 12);
+      const { gx, gy } = getAdjustedBuildOrigin(hoverGrid.gx, hoverGrid.gy, selectedItemKey);
+      if (!isCellValidForBuild(gx, gy, selectedItemKey)) return;
+
+      const cells = getOccupiedCells(gx, gy, selectedItemKey);
+      cells.forEach(c => {
+        spawnParticles(c.gx * TILE + 20, c.gy * TILE + 20, ITEM_TYPES[selectedItemKey].color, 8);
+      });
 
       if (isOffline) {
         const objId = "obj_" + Date.now() + "_" + Math.floor(Math.random() * 999);
@@ -1306,7 +1463,7 @@
     window.addEventListener("keydown", (e) => {
       if (!keys[e.code]) {
         if (["KeyW", "ArrowUp", "Space"].includes(e.code)) {
-          jumpBuffer = 7; // Anlık zıplama tamponu (yer ve duvar zıplaması için)
+          jumpBuffer = 7;
         }
       }
       keys[e.code] = true;
@@ -1348,8 +1505,15 @@
 
       const objs = roomState?.objects || {};
       Object.values(objs).forEach(o => {
-        const key = `${o.gx},${o.gy}`;
-        if (["block", "ice", "crumble", "laser"].includes(o.type)) {
+        if (["block1", "block2", "block3"].includes(o.type)) {
+          getOccupiedCells(o.gx, o.gy, o.type).forEach(c => {
+            list.push({
+              x: c.gx * TILE, y: c.gy * TILE, w: TILE, h: TILE,
+              kind: "solid", key: `${c.gx},${c.gy}`
+            });
+          });
+        } else if (["ice", "crumble", "laser"].includes(o.type)) {
+          const key = `${o.gx},${o.gy}`;
           const breakTime = crumbledTimers[key];
           if (!breakTime || Date.now() < breakTime) {
             list.push({
@@ -1380,14 +1544,12 @@
       let targetCamY = 0;
 
       if (roomState?.phase === "build") {
-        // İnşa modunda tüm haritayı ekrana sığdır
         targetZoom = Math.min(canvas.width / cfg.worldWidth, canvas.height / worldH);
         const viewW = canvas.width / targetZoom;
         const viewH = canvas.height / targetZoom;
         targetCamX = (cfg.worldWidth - viewW) / 2;
         targetCamY = (worldH - viewH) / 2;
       } else if (roomState?.phase === "race") {
-        // Tüm aktif oyuncuları topla
         const activePoints = [];
         if (me.alive && !me.finished) {
           activePoints.push({ x: me.x + me.w / 2, y: me.y + me.h / 2 });
@@ -1459,7 +1621,6 @@
 
       updateCamera();
 
-      // Fare koordinatını kamera + zoom dönüşümüyle dünya karesine çevir
       const worldMx = mouseCanvasPos.x / camZoom + camX;
       const worldMy = mouseCanvasPos.y / camZoom + camY;
       hoverGrid.gx = Math.floor(worldMx / TILE);
@@ -1472,7 +1633,6 @@
 
       const solids = getActiveSolids();
 
-      // Zemin kontrolü
       let onIce = false;
       const feetBox = { x: me.x + 2, y: me.y + me.h, w: me.w - 4, h: 3 };
       for (const s of solids) {
@@ -1485,7 +1645,6 @@
         }
       }
 
-      // Yatay Hareket (Duvar zıplaması kilidi yoksa kontrol oyuncu elinde)
       const moveLeft = keys["KeyA"] || keys["ArrowLeft"];
       const moveRight = keys["KeyD"] || keys["ArrowRight"];
       const maxSpeed = 4.6;
@@ -1506,7 +1665,6 @@
 
       if (Math.abs(me.vx) < 0.05) me.vx = 0;
 
-      // X Ekseni Hareket & Duvar Temas Kontrolü
       me.x += me.vx;
       if (me.x < 0) { me.x = 0; me.vx = 0; }
       if (me.x + me.w > cfg.worldWidth) { me.x = cfg.worldWidth - me.w; me.vx = 0; }
@@ -1519,13 +1677,13 @@
         }
       }
 
-      // Duvara Tutunma (Wall Cling) Algılama (Buz hariç tüm katı blokların yan yüzeyleri)
+      // Duvara Tutunma (Wall Cling)
       me.wallDir = 0;
       if (!me.grounded) {
         const leftProbe = { x: me.x - 2, y: me.y + 4, w: 3, h: me.h - 8 };
         const rightProbe = { x: me.x + me.w - 1, y: me.y + 4, w: 3, h: me.h - 8 };
         for (const s of solids) {
-          if (s.kind === "ice") continue; // Buz duvarına tutunulmaz
+          if (s.kind === "ice") continue;
           if (rectIntersect(leftProbe, s)) {
             me.wallDir = -1;
             break;
@@ -1540,26 +1698,23 @@
       if (me.wallDir !== 0) {
         me.wallCoyote = 8;
         me.lastWallDir = me.wallDir;
-        me.facing = -me.wallDir; // Duvara sırtını dönük zıplamaya hazır
+        me.facing = -me.wallDir;
       } else if (me.wallCoyote > 0) {
         me.wallCoyote--;
       }
 
-      // Yer Coyote Time
       if (me.grounded) me.coyote = 6;
       else if (me.coyote > 0) me.coyote--;
 
-      // Zıplama & Duvar Zıplaması (Wall Jump)
+      // Zıplama & Duvar Zıplaması
       if (jumpBuffer > 0) {
         if (me.coyote > 0) {
-          // Normal yer zıplaması
           me.vy = -10.8;
           me.grounded = false;
           me.coyote = 0;
           jumpBuffer = 0;
           spawnParticles(me.x + me.w / 2, me.y + me.h, "#f8fafc", 6);
         } else if (me.wallCoyote > 0) {
-          // Duvar zıplaması!
           const kickDir = -me.lastWallDir;
           me.vy = -10.5;
           me.vx = kickDir * 6.0;
@@ -1573,10 +1728,9 @@
         }
       }
 
-      // Yerçekimi & Duvara Tutunarak Yavaş Kayma (Wall Slide)
       me.vy += 0.52;
       if (me.wallDir !== 0 && me.vy > 1.7) {
-        me.vy = 1.7; // Duvara tutunduğunda yavaşça kayar
+        me.vy = 1.7;
         if (Math.random() < 0.35) {
           const slideX = me.wallDir < 0 ? me.x : me.x + me.w;
           particles.push({
@@ -1589,7 +1743,6 @@
         me.vy = 13;
       }
 
-      // Y Ekseni Hareket & Çarpışma
       const wasGrounded = me.grounded;
       me.y += me.vy;
       me.grounded = false;
@@ -1612,7 +1765,6 @@
         }
       }
 
-      // Tuzak Etkileşimleri
       const objs = roomState.objects || {};
       const laserOn = isLaserActive();
       for (const o of Object.values(objs)) {
@@ -1647,13 +1799,11 @@
         }
       }
 
-      // Aşağı Düşme Kontrolü (Lav yok, boşluğa düşen elenir)
       if (me.y > 530) {
         killMe(null);
         return;
       }
 
-      // Bitiş Bayrağı
       if (rectIntersect(me, cfg.flagRect)) {
         me.finished = true;
         spawnParticles(cfg.flagRect.x + 12, cfg.flagRect.y + 30, "#4ade80", 24);
@@ -1675,7 +1825,6 @@
         return;
       }
 
-      // Konum Senkronizasyonu
       if (!isOffline && Date.now() - lastSyncTime > 50) {
         lastSyncTime = Date.now();
         if (isHost) {
@@ -1719,12 +1868,11 @@
       }
     }
 
-    // ==================== ULTIMATE CHICKEN HORSE TARZI ÇİZİM ====================
+    // ==================== ÇİZİM ====================
     function draw() {
       animTick += 0.045;
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
 
-      // 1. Parlak Gökyüzü Gradyanı (Lavsız, açık hava)
       const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
       skyGrad.addColorStop(0, "#0284c7");
       skyGrad.addColorStop(0.55, "#7dd3fc");
@@ -1732,20 +1880,17 @@
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 2. Güneş
       ctx.fillStyle = "rgba(254, 240, 138, 0.35)";
       ctx.beginPath(); ctx.arc(110, 80, 56, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#fef08a";
       ctx.beginPath(); ctx.arc(110, 80, 36, 0, Math.PI * 2); ctx.fill();
 
-      // 3. Kayan Bulutlar
       clouds.forEach(cl => {
         cl.x += cl.speed;
         if (cl.x > 1300) cl.x = -160;
         drawCloud(cl.x - camX * 0.2, cl.y, cl.scale);
       });
 
-      // 4. Uzak Çiftlik Tepeleri ve Ahır Silüeti
       ctx.fillStyle = "#86efac";
       ctx.beginPath();
       ctx.moveTo(0, canvas.height);
@@ -1756,12 +1901,10 @@
       ctx.closePath();
       ctx.fill();
 
-      // Dinamik Kamera + Zoom Dönüşümü
       ctx.save();
       ctx.scale(camZoom, camZoom);
       ctx.translate(-camX, -camY);
 
-      // İnşa Modu Izgarası
       if (roomState?.phase === "build") {
         ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
         ctx.lineWidth = 1;
@@ -1803,7 +1946,7 @@
         }
       }
 
-      // Sabit Çimenli Toprak/Ahşap Platformlar
+      // Sabit Çimenli Platformlar
       const topSet = new Set(cfg.staticBlocks.map(b => `${b.gx},${b.gy}`));
       cfg.staticBlocks.forEach(b => {
         const x = b.gx * TILE;
@@ -1827,7 +1970,7 @@
         }
       });
 
-      // Yerleştirilen Tuzaklar ve Bloklar
+      // Yerleştirilen Düz Platformlar (1, 2, 3 Blok) ve Tuzaklar
       sawAngle += 0.16;
       const laserOn = isLaserActive();
       const objs = roomState?.objects || {};
@@ -1836,18 +1979,40 @@
         const y = o.gy * TILE;
         const key = `${o.gx},${o.gy}`;
 
-        if (o.type === "block") {
-          // Ahşap Kasa (Duvar zıplamasına uygun)
-          ctx.fillStyle = "#d97706";
-          ctx.fillRect(x, y, TILE, TILE);
+        if (["block1", "block2", "block3"].includes(o.type)) {
+          const count = ITEM_TYPES[o.type].blockCount;
+          const totalW = count * TILE;
+
+          // Bütünleşik Ahşap Platform Gövdesi
           ctx.fillStyle = "#b45309";
-          ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
+          ctx.fillRect(x, y, totalW, TILE);
+          ctx.fillStyle = "#92400e";
+          ctx.fillRect(x + 4, y + 10, totalW - 8, TILE - 14);
+
+          // Üst Düz Çimen/Zemin Şeridi
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(x, y, totalW, 8);
+          ctx.fillStyle = "#16a34a";
+          ctx.fillRect(x, y + 6, totalW, 3);
+
+          // Dış Çerçeve ve Perçinler
           ctx.strokeStyle = "#fef3c7";
           ctx.lineWidth = 2;
-          ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
-          ctx.beginPath();
-          ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + TILE - 4, y + TILE - 4);
-          ctx.stroke();
+          ctx.strokeRect(x + 1, y + 1, totalW - 2, TILE - 2);
+
+          ctx.fillStyle = "#fde68a";
+          for (let i = 0; i < count; i++) {
+            const bx = x + i * TILE;
+            ctx.fillRect(bx + 6, y + 14, 4, 4);
+            ctx.fillRect(bx + TILE - 10, y + 14, 4, 4);
+            if (i > 0) {
+              ctx.strokeStyle = "rgba(69, 26, 3, 0.5)";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(bx, y + 9); ctx.lineTo(bx, y + TILE - 2);
+              ctx.stroke();
+            }
+          }
         } else if (o.type === "ice") {
           ctx.fillStyle = "#38bdf8";
           ctx.fillRect(x, y, TILE, TILE);
@@ -1926,20 +2091,23 @@
         }
       });
 
-      // İnşa Modunda Fare Önizlemesi
+      // İnşa Modunda Fare Önizlemesi (1, 2 veya 3 Blok Genişliğinde)
       if (roomState?.phase === "build" && selectedItemKey && !me.placedThisRound) {
-        const { gx, gy } = hoverGrid;
-        if (gx >= 0 && gx < cfg.cols && gy >= 0 && gy < ROWS) {
-          const valid = isCellValidForBuild(gx, gy);
-          ctx.fillStyle = valid ? "rgba(34, 197, 94, 0.4)" : "rgba(239, 68, 68, 0.4)";
-          ctx.fillRect(gx * TILE, gy * TILE, TILE, TILE);
-          ctx.strokeStyle = valid ? "#16a34a" : "#dc2626";
-          ctx.lineWidth = 2;
-          ctx.strokeRect(gx * TILE, gy * TILE, TILE, TILE);
+        const { gx, gy } = getAdjustedBuildOrigin(hoverGrid.gx, hoverGrid.gy, selectedItemKey);
+        if (gy >= 0 && gy < ROWS) {
+          const valid = isCellValidForBuild(gx, gy, selectedItemKey);
+          const cells = getOccupiedCells(gx, gy, selectedItemKey);
+          cells.forEach(c => {
+            ctx.fillStyle = valid ? "rgba(34, 197, 94, 0.42)" : "rgba(239, 68, 68, 0.42)";
+            ctx.fillRect(c.gx * TILE, c.gy * TILE, TILE, TILE);
+            ctx.strokeStyle = valid ? "#16a34a" : "#dc2626";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(c.gx * TILE, c.gy * TILE, TILE, TILE);
+          });
         }
       }
 
-      // Hayvan Karakterleri (İsim etiketi yok)
+      // Hayvan Karakterleri
       if (roomState?.phase === "race") {
         Object.values(remotePlayers).forEach(rp => {
           if (!rp.data || !rp.data.alive) return;
@@ -2001,7 +2169,6 @@
       ctx.fill();
     }
 
-    // ==================== ÖZEL HAYVAN ÇİZİMLERİ (TAVUK, AT, KOYUN, RAKUN) ====================
     function drawAnimalCharacter(x, y, animalType, facing, wallDir, finished) {
       ctx.save();
       ctx.globalAlpha = finished ? 0.55 : 1;
@@ -2009,13 +2176,12 @@
       const cx = x + me.w / 2;
       const cy = y + me.h / 2;
       ctx.translate(cx, cy);
-      ctx.scale(facing, 1); // Bakış yönüne çevir
+      ctx.scale(facing, 1);
 
       const w = me.w;
       const h = me.h;
 
       if (animalType === "chicken") {
-        // Kuyruk tüyleri
         ctx.fillStyle = "#e2e8f0";
         ctx.beginPath();
         ctx.moveTo(-w / 2, 2);
@@ -2023,7 +2189,6 @@
         ctx.lineTo(-w / 2 - 3, 6);
         ctx.fill();
 
-        // Gövde
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.roundRect(-w / 2, -h / 2 + 4, w, h - 6, 9);
@@ -2032,14 +2197,12 @@
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        // Kırmızı İbik (Tepede)
         ctx.fillStyle = "#ef4444";
         ctx.beginPath();
         ctx.arc(-2, -h / 2 + 3, 4, 0, Math.PI * 2);
         ctx.arc(4, -h / 2 + 2, 4.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Turuncu Gaga
         ctx.fillStyle = "#f97316";
         ctx.beginPath();
         ctx.moveTo(w / 2 - 1, -4);
@@ -2048,11 +2211,9 @@
         ctx.closePath();
         ctx.fill();
 
-        // Kırmızı Sakal
         ctx.fillStyle = "#dc2626";
         ctx.beginPath(); ctx.arc(w / 2 - 2, 6, 3, 0, Math.PI * 2); ctx.fill();
 
-        // Kanat (Duvara tutunurken kalkar)
         ctx.fillStyle = "#f1f5f9";
         ctx.beginPath();
         ctx.ellipse(-2, wallDir !== 0 ? -1 : 3, 6, 4, wallDir !== 0 ? -0.5 : 0.2, 0, Math.PI * 2);
@@ -2060,53 +2221,44 @@
         ctx.strokeStyle = "#94a3b8";
         ctx.stroke();
 
-        // Göz
         ctx.fillStyle = "#0f172a";
         ctx.beginPath(); ctx.arc(7, -5, 2.3, 0, Math.PI * 2); ctx.fill();
 
-        // Turuncu Ayaklar
         ctx.fillStyle = "#f97316";
         ctx.fillRect(-5, h / 2 - 3, 3, 4);
         ctx.fillRect(4, h / 2 - 3, 3, 4);
 
       } else if (animalType === "horse") {
-        // Koyu Yele
         ctx.fillStyle = "#451a03";
         ctx.beginPath();
         ctx.roundRect(-w / 2 - 3, -h / 2 + 2, 8, h - 8, 4);
         ctx.fill();
 
-        // Kulaklar
         ctx.fillStyle = "#92400e";
         ctx.beginPath();
         ctx.moveTo(-2, -h / 2 + 4); ctx.lineTo(0, -h / 2 - 4); ctx.lineTo(4, -h / 2 + 4);
         ctx.fill();
 
-        // Kahverengi Gövde
         ctx.fillStyle = "#b45309";
         ctx.beginPath();
         ctx.roundRect(-w / 2 + 1, -h / 2 + 3, w - 2, h - 5, 7);
         ctx.fill();
 
-        // Açık Kahve Burun/Ağız
         ctx.fillStyle = "#fde68a";
         ctx.beginPath();
         ctx.roundRect(3, -3, w / 2 - 1, 10, 4);
         ctx.fill();
 
-        // Burun Deliği & Göz
         ctx.fillStyle = "#451a03";
         ctx.fillRect(w / 2 - 3, 0, 2, 2);
         ctx.fillStyle = "#0f172a";
         ctx.beginPath(); ctx.arc(6, -6, 2.3, 0, Math.PI * 2); ctx.fill();
 
-        // Toynaklar
         ctx.fillStyle = "#1c1917";
         ctx.fillRect(-7, h / 2 - 3, 5, 4);
         ctx.fillRect(4, h / 2 - 3, 5, 4);
 
       } else if (animalType === "sheep") {
-        // Kabarık Yün Gövde
         ctx.fillStyle = "#f8fafc";
         ctx.beginPath();
         ctx.roundRect(-w / 2, -h / 2 + 2, w, h - 5, 11);
@@ -2115,61 +2267,50 @@
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        // Koyu Gri Yüz
         ctx.fillStyle = "#334155";
         ctx.beginPath();
         ctx.roundRect(1, -h / 2 + 6, w / 2, h - 13, 6);
         ctx.fill();
 
-        // Yana Sarkık Kulak
         ctx.fillStyle = "#1e293b";
         ctx.beginPath();
         ctx.ellipse(-1, -4, 4, 2.5, -0.4, 0, Math.PI * 2);
         ctx.fill();
 
-        // Gözler
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(8, -4, 2.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#0f172a";
         ctx.beginPath(); ctx.arc(8.6, -4, 1.3, 0, Math.PI * 2); ctx.fill();
 
-        // Siyah Bacaklar
         ctx.fillStyle = "#1e293b";
         ctx.fillRect(-7, h / 2 - 3, 4, 4);
         ctx.fillRect(4, h / 2 - 3, 4, 4);
 
       } else {
-        // RAKUN (raccoon)
-        // Çizgili Kuyruk
         ctx.fillStyle = "#475569";
         ctx.beginPath();
         ctx.ellipse(-w / 2 - 4, 5, 7, 4, -0.3, 0, Math.PI * 2);
         ctx.fill();
 
-        // Sivri Kulaklar
         ctx.fillStyle = "#334155";
         ctx.beginPath();
         ctx.moveTo(-4, -h / 2 + 4); ctx.lineTo(-2, -h / 2 - 3); ctx.lineTo(2, -h / 2 + 4);
         ctx.moveTo(4, -h / 2 + 4); ctx.lineTo(7, -h / 2 - 3); ctx.lineTo(10, -h / 2 + 4);
         ctx.fill();
 
-        // Gri Gövde
         ctx.fillStyle = "#64748b";
         ctx.beginPath();
         ctx.roundRect(-w / 2, -h / 2 + 3, w, h - 5, 8);
         ctx.fill();
 
-        // Siyah Haydut Maskesi
         ctx.fillStyle = "#0f172a";
         ctx.beginPath();
         ctx.roundRect(1, -h / 2 + 6, w / 2, 7, 3);
         ctx.fill();
 
-        // Parlak Göz
         ctx.fillStyle = "#facc15";
         ctx.beginPath(); ctx.arc(8, -6, 2.1, 0, Math.PI * 2); ctx.fill();
 
-        // Küçük Siyah Burun
         ctx.fillStyle = "#0f172a";
         ctx.beginPath(); ctx.arc(w / 2, 0, 2.2, 0, Math.PI * 2); ctx.fill();
       }
@@ -2188,12 +2329,12 @@
         el.textContent = `Oda: ${roomCode} • ${mapTag}`;
       } else if (roomState.phase === "build") {
         el.textContent = isOffline
-          ? `Test (${mapTag}) • Tur ${roomState.round}`
-          : `Tur ${roomState.round}/${TOTAL_ROUNDS} • Kutu & Tuzak (${rem}s)`;
+          ? `Test (${mapTag}) • Dalga ${roomState.round}`
+          : `Dalga ${roomState.round}/${TOTAL_ROUNDS} • Kutu & Tuzak (${rem}s)`;
       } else if (roomState.phase === "race") {
-        el.textContent = `Tur ${roomState.round}/${TOTAL_ROUNDS} • YARIŞ! (${rem}s)`;
+        el.textContent = `Dalga ${roomState.round}/${TOTAL_ROUNDS} • YARIŞ! (${rem}s)`;
       } else if (roomState.phase === "round_end") {
-        el.textContent = `Tur ${roomState.round} Sonucu`;
+        el.textContent = `Dalga ${roomState.round} Sonucu`;
       } else if (roomState.phase === "game_over") {
         el.textContent = "Oyun Bitti!";
       }
@@ -2233,7 +2374,7 @@
           ? "Kimse Puan Alamadı!"
           : `🏆 Şampiyon: ${champ.emoji} ${champ.label}!`;
       } else {
-        document.getElementById("roundTitle").textContent = `Tur ${roomState.round} Tamamlandı!`;
+        document.getElementById("roundTitle").textContent = `Dalga ${roomState.round} Tamamlandı!`;
       }
 
       document.getElementById("roundSummary").innerHTML = players.map((p, i) => {

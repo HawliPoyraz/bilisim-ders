@@ -77,6 +77,86 @@
       display: block;
       cursor: crosshair;
     }
+
+    /* Tam Ekran Modu Ölçeklemesi */
+    :fullscreen body,
+    :-webkit-full-screen body {
+      justify-content: flex-start;
+      padding: 4px;
+    }
+    :fullscreen .container,
+    :-webkit-full-screen .container {
+      max-width: 100%;
+      height: 100vh;
+      padding: 4px 8px;
+      gap: 6px;
+    }
+    :fullscreen .top-bar,
+    :-webkit-full-screen .top-bar {
+      width: 100%;
+      padding: 6px 14px;
+    }
+    :fullscreen .game-wrapper,
+    :-webkit-full-screen .game-wrapper {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+    :fullscreen canvas,
+    :-webkit-full-screen canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Yukarıda Şeffaf, Küçük ve Gözle Görülür Kontroller */
+    .top-controls-hud {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      max-width: calc(100% - 135px);
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(3px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* Sağ Üst Yanda Tam Ekran Tuşu */
+    .fullscreen-btn {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      flex: none;
+      width: auto;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      cursor: pointer;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .fullscreen-btn:hover {
+      background: rgba(30, 41, 59, 0.88);
+      border-color: #38bdf8;
+    }
+
     .overlay {
       position: absolute;
       inset: 0;
@@ -86,7 +166,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 36px 20px 20px 20px;
       text-align: center;
       gap: 12px;
       overflow-y: auto;
@@ -294,10 +374,6 @@
       color: #facc15;
       min-height: 18px;
     }
-    .controls-hint {
-      font-size: 12px;
-      color: #94a3b8;
-    }
   </style>
 </head>
 <body>
@@ -309,7 +385,17 @@
       <div class="phase-info" id="phaseInfo">Ana Menü</div>
     </div>
 
-    <div class="game-wrapper">
+    <div class="game-wrapper" id="gameWrapper">
+      <!-- Yukarıda Şeffaf ve Küçük Kontroller -->
+      <div class="top-controls-hud">
+        Hareket: <b>A / D</b> veya <b>◀ / ▶</b> • Zıpla & Duvar Zıplaması: <b>W / Space / ▲</b> • Eşya Koy: <b>Sol Tık</b>
+      </div>
+
+      <!-- Sağ Üst Yanda Tam Ekran Tuşu -->
+      <button type="button" class="fullscreen-btn" id="fullscreenBtn" onclick="toggleFullscreen()" title="Tam Ekran Yap / Çık">
+        ⛶ Tam Ekran
+      </button>
+
       <canvas id="gameCanvas" width="960" height="520"></canvas>
 
       <!-- Alt Yerleştirme Bilgi Çubuğu -->
@@ -355,7 +441,6 @@
 
           <div class="status-text" id="menuStatus"></div>
         </div>
-        <div class="controls-hint">Hareket: A/D veya Ok Tuşları • Zıpla & Duvar Zıplaması: W / Space / Yukarı Ok</div>
       </div>
 
       <!-- LOBİ BEKLEME EKRANI -->
@@ -388,6 +473,35 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
+    // ==================== TAM EKRAN KONTROLÜ ====================
+    function toggleFullscreen() {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl) {
+        const root = document.documentElement;
+        if (root.requestFullscreen) {
+          root.requestFullscreen().catch(() => {});
+        } else if (root.webkitRequestFullscreen) {
+          root.webkitRequestFullscreen();
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    }
+
+    function updateFullscreenButtonLabel() {
+      const btn = document.getElementById("fullscreenBtn");
+      if (!btn) return;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btn.textContent = isFs ? "🗗 Küçült" : "⛶ Tam Ekran";
+    }
+
+    document.addEventListener("fullscreenchange", updateFullscreenButtonLabel);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenButtonLabel);
+
     const TILE = 40;
     const ROWS = 13;
     const TOTAL_ROUNDS = 5;
@@ -396,7 +510,7 @@
       "wss://broker.emqx.io:8084/mqtt",
       "wss://broker.hivemq.com:8884/mqtt"
     ];
-    const TOPIC_ROOT = "uch-parkur-tr-2026/";
+    const TOPIC_ROOT = "uch-parkur-tr-v3-2026/";
 
     const ANIMALS = {
       chicken: { id: "chicken", label: "Tavuk", emoji: "🐔", color: "#f8fafc", badgeColor: "#f87171" },
@@ -406,7 +520,6 @@
     };
     const ANIMAL_KEYS = Object.keys(ANIMALS);
 
-    // Düz Tuzaksız Platformlar (1, 2 ve 3 blok) + Tuzaklar
     const ITEM_TYPES = {
       block1: {
         name: "1'li Düz Blok",
@@ -487,7 +600,6 @@
 
     const TRAP_KEYS = Object.keys(ITEM_TYPES).filter(k => !ITEM_TYPES[k].safe);
 
-    // Dalga (Tur) ilerledikçe 3 blok şansı düşer; 2 ve 1 blok aralarda gelmeye devam eder
     function getWavePlatformWeights(round) {
       if (round <= 1) return { block3: 55, block2: 30, block1: 15, extraSafeChance: 0.16 };
       if (round === 2) return { block3: 32, block2: 43, block1: 25, extraSafeChance: 0.08 };
@@ -505,11 +617,9 @@
     }
 
     function generateCrateChoices(round) {
-      // 1) Her kutuda EN AZ 1 TANE düz tuzaksız platform garanti
       const guaranteedSafe = rollSafePlatformForWave(round);
       const chosen = [guaranteedSafe];
 
-      // 2) Diğer 2 slot ağırlıklı olarak tuzak; ilk dalgalarda düşük ihtimalle 2'li veya 1'li eklenebilir
       const w = getWavePlatformWeights(round);
       const shuffledTraps = [...TRAP_KEYS].sort(() => 0.5 - Math.random());
 
@@ -537,7 +647,7 @@
           cols,
           worldWidth: cols * TILE,
           label: "Uzun Harita (4 Kişilik)",
-          flagRect: { x: 32 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
+          flagRect: { x: 32 * TILE + 2, y: 4 * TILE + 4, w: 36, h: 78 },
           staticBlocks: [
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
@@ -555,7 +665,7 @@
           cols,
           worldWidth: cols * TILE,
           label: "Kısa Harita (3 Kişilik)",
-          flagRect: { x: 18 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
+          flagRect: { x: 18 * TILE + 2, y: 4 * TILE + 4, w: 36, h: 78 },
           staticBlocks: [
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
@@ -571,7 +681,7 @@
           cols,
           worldWidth: cols * TILE,
           label: "Kısa Harita (2 Kişilik)",
-          flagRect: { x: 20 * TILE + 8, y: 4 * TILE + 8, w: 24, h: 72 },
+          flagRect: { x: 20 * TILE + 2, y: 4 * TILE + 4, w: 36, h: 78 },
           staticBlocks: [
             { gx: 0, gy: 10 }, { gx: 1, gy: 10 }, { gx: 2, gy: 10 },
             { gx: 0, gy: 11 }, { gx: 1, gy: 11 }, { gx: 2, gy: 11 },
@@ -584,7 +694,6 @@
       }
     }
 
-    // Çoklu Blok Yardımcıları
     function getOccupiedCells(gx, gy, itemType) {
       const def = ITEM_TYPES[itemType];
       const cells = def?.cells || [{ dx: 0, dy: 0 }];
@@ -615,6 +724,7 @@
     let remotePlayers = {};
     let buildChoices = [];
     let selectedItemKey = null;
+    let pendingPlace = null;
     let crateRevealed = false;
     let crateAutoTimer = null;
     let hoverGrid = { gx: -1, gy: -1 };
@@ -622,7 +732,8 @@
     let crumbledTimers = {};
     let keys = {};
     let jumpBuffer = 0;
-    let lastSyncTime = 0;
+    let lastPosSendTime = 0;
+    let lastReliableRetryTime = 0;
     let sawAngle = 0;
     let animTick = 0;
 
@@ -633,6 +744,7 @@
     let lastKnownPhase = "";
     let lastKnownRound = 0;
     let eziklerFlashTimer = 0;
+    let hostRoundEndTimer = null;
 
     let particles = [];
     const clouds = [
@@ -649,6 +761,7 @@
       grounded: false, coyote: 0,
       wallDir: 0, wallCoyote: 0, lastWallDir: 0, wallJumpLock: 0,
       alive: true, finished: false,
+      killedBy: "",
       placedThisRound: false
     };
 
@@ -690,6 +803,7 @@
     function cleanupNetwork() {
       if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
       if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
+      if (hostRoundEndTimer) { clearTimeout(hostRoundEndTimer); hostRoundEndTimer = null; }
       if (mqttClient) {
         try { mqttClient.end(true); } catch (e) {}
         mqttClient = null;
@@ -750,7 +864,84 @@
         mqttClient.publish(TOPIC_ROOT + roomCode + "/to-host", JSON.stringify({
           ...payload,
           senderId: myId
-        }));
+        }), { qos: 0 });
+      }
+    }
+
+    // Canlı, ultra-hafif pozisyon yayını
+    function publishMyLivePos() {
+      if (isOffline || !mqttClient || !mqttClient.connected || !roomCode || !roomState) return;
+      if (roomState.phase !== "race") return;
+
+      mqttClient.publish(TOPIC_ROOT + roomCode + "/pos", JSON.stringify({
+        id: myId,
+        r: roomState.round,
+        x: Math.round(me.x),
+        y: Math.round(me.y),
+        vx: Number(me.vx.toFixed(2)),
+        vy: Number(me.vy.toFixed(2)),
+        f: me.facing,
+        w: me.wallDir,
+        a: me.alive ? 1 : 0,
+        fin: me.finished ? 1 : 0,
+        t: Date.now()
+      }), { qos: 0 });
+    }
+
+    function handleIncomingLivePos(msg) {
+      if (!msg || !msg.id || msg.id === myId || !roomState) return;
+      if (roomState.phase !== "race") return;
+      if (msg.r !== roomState.round) return;
+      if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return;
+
+      const playerMeta = roomState.players?.[msg.id];
+      if (!playerMeta) return;
+
+      if (!remotePlayers[msg.id]) {
+        remotePlayers[msg.id] = {
+          x: msg.x,
+          y: msg.y,
+          targetX: msg.x,
+          targetY: msg.y,
+          vx: 0,
+          vy: 0,
+          facing: msg.f || 1,
+          wallDir: msg.w || 0,
+          alive: msg.a === 1,
+          finished: msg.fin === 1,
+          lastUpdate: Date.now(),
+          data: playerMeta
+        };
+      } else {
+        const rp = remotePlayers[msg.id];
+        rp.targetX = msg.x;
+        rp.targetY = msg.y;
+        rp.vx = Number.isFinite(msg.vx) ? msg.vx : 0;
+        rp.vy = Number.isFinite(msg.vy) ? msg.vy : 0;
+        rp.facing = msg.f || 1;
+        rp.wallDir = msg.w || 0;
+        rp.alive = msg.a === 1;
+        rp.finished = msg.fin === 1;
+        rp.lastUpdate = Date.now();
+        rp.data = playerMeta;
+
+        if (!Number.isFinite(rp.x) || !Number.isFinite(rp.y) || Math.hypot(rp.targetX - rp.x, rp.targetY - rp.y) > 150) {
+          rp.x = rp.targetX;
+          rp.y = rp.targetY;
+        }
+      }
+
+      if (isHost) {
+        if (msg.fin === 1 && playerMeta.alive && !playerMeta.finished) {
+          playerMeta.finished = true;
+          playerMeta.finishTime = Date.now();
+          broadcastState();
+          checkHostTransitions();
+        } else if (msg.a === 0 && playerMeta.alive && !playerMeta.finished) {
+          playerMeta.alive = false;
+          broadcastState();
+          checkHostTransitions();
+        }
       }
     }
 
@@ -777,10 +968,16 @@
         setMenuStatus("");
 
         client.subscribe(TOPIC_ROOT + code + "/to-host");
+        client.subscribe(TOPIC_ROOT + code + "/pos");
+
         client.on("message", (topic, raw) => {
           try {
             const msg = JSON.parse(raw.toString());
-            handleHostMessage(msg);
+            if (topic.endsWith("/pos")) {
+              handleIncomingLivePos(msg);
+            } else {
+              handleHostMessage(msg);
+            }
           } catch (e) {}
         });
 
@@ -797,10 +994,6 @@
               id: myId,
               animal: myAnimal,
               score: 0,
-              x: START_POS.x,
-              y: START_POS.y,
-              facing: 1,
-              wallDir: 0,
               alive: true,
               finished: false,
               finishTime: 0,
@@ -841,12 +1034,17 @@
 
       connectBrokerWithFallback(0, willMsg, (client) => {
         client.subscribe(TOPIC_ROOT + code + "/state");
+        client.subscribe(TOPIC_ROOT + code + "/pos");
 
         let joinedConfirmed = false;
 
         client.on("message", (topic, raw) => {
           try {
             const msg = JSON.parse(raw.toString());
+            if (topic.endsWith("/pos")) {
+              handleIncomingLivePos(msg);
+              return;
+            }
             if (msg.type === "host_closed") {
               alert("Oda kurucusu oyundan ayrıldı.");
               leaveRoom();
@@ -900,6 +1098,7 @@
       roomState = null;
       isOffline = false;
       remotePlayers = {};
+      pendingPlace = null;
       document.getElementById("buildBar").classList.add("hidden");
       document.getElementById("crateOverlay").classList.add("hidden");
       document.getElementById("scoreboard").innerHTML = `<span style="color:#4ade80; font-size:13px; font-weight:700;">Karakterini seç ve odaya gir!</span>`;
@@ -960,10 +1159,6 @@
           id: pid,
           animal: assignedAnimal,
           score: 0,
-          x: START_POS.x,
-          y: START_POS.y,
-          facing: 1,
-          wallDir: 0,
           alive: true,
           finished: false,
           finishTime: 0,
@@ -1001,15 +1196,6 @@
         p.placed = true;
         broadcastState();
         checkHostTransitions();
-      }
-      else if (msg.type === "move") {
-        const p = roomState.players[pid];
-        if (p && roomState.phase === "race" && p.alive && !p.finished) {
-          p.x = msg.x;
-          p.y = msg.y;
-          p.facing = msg.facing || 1;
-          p.wallDir = msg.wallDir || 0;
-        }
       }
       else if (msg.type === "died") {
         const p = roomState.players[pid];
@@ -1080,16 +1266,31 @@
 
       if (players[myId]) {
         myAnimal = players[myId].animal;
+        if (players[myId].placed) pendingPlace = null;
       }
 
       pIds.forEach(pid => {
         if (pid !== myId) {
           if (!remotePlayers[pid]) {
-            remotePlayers[pid] = { x: players[pid].x, y: players[pid].y };
+            remotePlayers[pid] = {
+              x: START_POS.x,
+              y: START_POS.y,
+              targetX: START_POS.x,
+              targetY: START_POS.y,
+              vx: 0,
+              vy: 0,
+              facing: 1,
+              wallDir: 0,
+              alive: players[pid].alive,
+              finished: players[pid].finished,
+              lastUpdate: 0,
+              data: players[pid]
+            };
+          } else {
+            remotePlayers[pid].data = players[pid];
+            if (!players[pid].alive) remotePlayers[pid].alive = false;
+            if (players[pid].finished) remotePlayers[pid].finished = true;
           }
-          remotePlayers[pid].targetX = players[pid].x;
-          remotePlayers[pid].targetY = players[pid].y;
-          remotePlayers[pid].data = players[pid];
         }
       });
       Object.keys(remotePlayers).forEach(pid => {
@@ -1174,9 +1375,10 @@
     // ==================== HOST TUR YÖNETİMİ ====================
     function hostStartGame() {
       if (!isHost || !roomState) return;
+      if (hostRoundEndTimer) { clearTimeout(hostRoundEndTimer); hostRoundEndTimer = null; }
       roomState.phase = "build";
       roomState.round = 1;
-      roomState.phaseEndTime = Date.now() + 20000;
+      roomState.phaseEndTime = Date.now() + 18000;
       roomState.nobodyFinished = false;
       roomState.objects = {};
       Object.values(roomState.players).forEach(p => {
@@ -1204,13 +1406,10 @@
     }
 
     function startRacePhaseHost() {
+      if (roomState.phase === "race") return;
       roomState.phase = "race";
-      roomState.phaseEndTime = Date.now() + (roomState.maxPlayers === 4 ? 40000 : 30000);
+      roomState.phaseEndTime = Date.now() + (roomState.maxPlayers === 4 ? 38000 : 28000);
       Object.values(roomState.players).forEach(p => {
-        p.x = START_POS.x;
-        p.y = START_POS.y;
-        p.facing = 1;
-        p.wallDir = 0;
         p.alive = true;
         p.finished = false;
         p.finishTime = 0;
@@ -1220,6 +1419,7 @@
     }
 
     function finishRacePhaseHost() {
+      if (roomState.phase !== "race") return;
       const players = roomState.players || {};
       const pIds = Object.keys(players);
 
@@ -1253,20 +1453,21 @@
 
       const isFinal = roomState.round >= TOTAL_ROUNDS;
       roomState.phase = isFinal ? "game_over" : "round_end";
-      roomState.phaseEndTime = Date.now() + 5000;
+      roomState.phaseEndTime = Date.now() + 2600;
       broadcastState();
 
       if (!isFinal) {
-        setTimeout(() => {
+        if (hostRoundEndTimer) clearTimeout(hostRoundEndTimer);
+        hostRoundEndTimer = setTimeout(() => {
           if (isHost && roomState && roomState.phase === "round_end") {
             roomState.phase = "build";
             roomState.round += 1;
-            roomState.phaseEndTime = Date.now() + 20000;
+            roomState.phaseEndTime = Date.now() + 18000;
             roomState.nobodyFinished = false;
             Object.values(roomState.players).forEach(p => { p.placed = false; });
             broadcastState();
           }
-        }, 5000);
+        }, 2600);
       }
     }
 
@@ -1274,19 +1475,18 @@
       if (!isHost || isOffline || !roomState) return;
       if (roomState.phase === "build" && Date.now() >= roomState.phaseEndTime) {
         startRacePhaseHost();
-      } else if (roomState.phase === "race") {
-        if (Date.now() >= roomState.phaseEndTime) {
-          finishRacePhaseHost();
-        } else {
-          broadcastState();
-        }
+      } else if (roomState.phase === "race" && Date.now() >= roomState.phaseEndTime) {
+        finishRacePhaseHost();
+      } else {
+        broadcastState();
       }
-    }, 55);
+    }, 1000);
 
     // ==================== HER DALGA SÜRPRİZ KUTU & İNŞA FAZI ====================
     function enterBuildPhaseLocal() {
       me.placedThisRound = false;
       selectedItemKey = null;
+      pendingPlace = null;
       crateRevealed = false;
 
       const currentWave = roomState?.round || 1;
@@ -1301,7 +1501,7 @@
       if (crateAutoTimer) clearTimeout(crateAutoTimer);
       crateAutoTimer = setTimeout(() => {
         revealCrateItems();
-      }, 750);
+      }, 650);
     }
 
     function revealCrateItems() {
@@ -1378,7 +1578,6 @@
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
       const targetCells = getOccupiedCells(gx, gy, itemType);
 
-      // Mevcut yerleştirilmiş tüm karelerin kümesini oluştur
       const occupiedSet = new Set();
       const objs = roomState?.objects || {};
       Object.values(objs).forEach(o => {
@@ -1430,6 +1629,7 @@
         checkHostTransitions();
       } else {
         me.placedThisRound = true;
+        pendingPlace = { gx, gy, itemType: selectedItemKey };
         renderBuildBar();
         sendToHost({ type: "place", gx, gy, itemType: selectedItemKey });
       }
@@ -1457,7 +1657,21 @@
       me.wallJumpLock = 0;
       me.alive = true;
       me.finished = false;
+      me.killedBy = "";
       crumbledTimers = {};
+
+      Object.values(remotePlayers).forEach(rp => {
+        rp.x = START_POS.x;
+        rp.y = START_POS.y;
+        rp.targetX = START_POS.x;
+        rp.targetY = START_POS.y;
+        rp.vx = 0;
+        rp.vy = 0;
+        rp.alive = true;
+        rp.finished = false;
+      });
+
+      publishMyLivePos();
     }
 
     window.addEventListener("keydown", (e) => {
@@ -1555,7 +1769,7 @@
           activePoints.push({ x: me.x + me.w / 2, y: me.y + me.h / 2 });
         }
         Object.values(remotePlayers).forEach(rp => {
-          if (rp.data && rp.data.alive && !rp.data.finished) {
+          if (rp.alive && !rp.finished && Number.isFinite(rp.x) && Number.isFinite(rp.y)) {
             activePoints.push({ x: rp.x + me.w / 2, y: rp.y + me.h / 2 });
           }
         });
@@ -1608,9 +1822,9 @@
         targetCamY = (worldH - canvas.height / targetZoom) / 2;
       }
 
-      camX += (targetCamX - camX) * 0.12;
-      camY += (targetCamY - camY) * 0.12;
-      camZoom += (targetZoom - camZoom) * 0.12;
+      camX += (targetCamX - camX) * 0.14;
+      camY += (targetCamY - camY) * 0.14;
+      camZoom += (targetZoom - camZoom) * 0.14;
     }
 
     function updatePhysics() {
@@ -1625,6 +1839,22 @@
       const worldMy = mouseCanvasPos.y / camZoom + camY;
       hoverGrid.gx = Math.floor(worldMx / TILE);
       hoverGrid.gy = Math.floor(worldMy / TILE);
+
+      if (!isOffline && !isHost && roomState && Date.now() - lastReliableRetryTime > 240) {
+        lastReliableRetryTime = Date.now();
+        const myServerPlayer = roomState.players?.[myId];
+        if (roomState.phase === "build" && pendingPlace && myServerPlayer && !myServerPlayer.placed) {
+          sendToHost({ type: "place", gx: pendingPlace.gx, gy: pendingPlace.gy, itemType: pendingPlace.itemType });
+        } else if (roomState.phase === "race" && myServerPlayer) {
+          if (me.finished && !myServerPlayer.finished) {
+            sendToHost({ type: "finished" });
+            publishMyLivePos();
+          } else if (!me.alive && myServerPlayer.alive) {
+            sendToHost({ type: "died", killedBy: me.killedBy || "" });
+            publishMyLivePos();
+          }
+        }
+      }
 
       const cfg = getMapConfig(roomState?.maxPlayers || 3);
 
@@ -1804,17 +2034,20 @@
         return;
       }
 
+      // Bitiş Bayrağına Ulaşma
       if (rectIntersect(me, cfg.flagRect)) {
         me.finished = true;
-        spawnParticles(cfg.flagRect.x + 12, cfg.flagRect.y + 30, "#4ade80", 24);
+        me.vx = 0;
+        me.vy = 0;
+        spawnParticles(cfg.flagRect.x + 16, cfg.flagRect.y + 30, "#4ade80", 24);
+        publishMyLivePos();
+
         if (isOffline) {
           roomState.round += 1;
           roomState.phase = "build";
           enterBuildPhaseLocal();
         } else if (isHost) {
           const p = roomState.players[myId];
-          p.x = Math.round(me.x);
-          p.y = Math.round(me.y);
           p.finished = true;
           p.finishTime = Date.now();
           broadcastState();
@@ -1825,32 +2058,18 @@
         return;
       }
 
-      if (!isOffline && Date.now() - lastSyncTime > 50) {
-        lastSyncTime = Date.now();
-        if (isHost) {
-          const p = roomState.players[myId];
-          if (p) {
-            p.x = Math.round(me.x);
-            p.y = Math.round(me.y);
-            p.facing = me.facing;
-            p.wallDir = me.wallDir;
-          }
-        } else {
-          sendToHost({
-            type: "move",
-            x: Math.round(me.x),
-            y: Math.round(me.y),
-            facing: me.facing,
-            wallDir: me.wallDir
-          });
-        }
+      if (!isOffline && Date.now() - lastPosSendTime >= 35) {
+        lastPosSendTime = Date.now();
+        publishMyLivePos();
       }
     }
 
     function killMe(killerId) {
       me.alive = false;
+      me.killedBy = killerId || "";
       const a = ANIMALS[myAnimal] || ANIMALS.chicken;
       spawnParticles(me.x + me.w / 2, me.y + me.h / 2, a.color, 22);
+      publishMyLivePos();
 
       if (isOffline) {
         eziklerFlashTimer = 75;
@@ -1928,9 +2147,9 @@
       // Damalı Bitiş Bayrağı
       const flag = cfg.flagRect;
       ctx.fillStyle = "#78350f";
-      ctx.fillRect(flag.x, flag.y, 6, flag.h);
+      ctx.fillRect(flag.x + 6, flag.y, 6, flag.h);
       ctx.fillStyle = "#facc15";
-      ctx.beginPath(); ctx.arc(flag.x + 3, flag.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(flag.x + 9, flag.y, 6, 0, Math.PI * 2); ctx.fill();
 
       const wave = Math.sin(animTick * 3) * 3;
       const fw = 36, fh = 24;
@@ -1938,7 +2157,7 @@
         for (let col = 0; col < 4; col++) {
           ctx.fillStyle = (row + col) % 2 === 0 ? "#ef4444" : "#ffffff";
           ctx.fillRect(
-            flag.x + 6 + col * (fw / 4),
+            flag.x + 12 + col * (fw / 4),
             flag.y + 2 + row * (fh / 3) + (col * wave) / 4,
             fw / 4,
             fh / 3
@@ -1970,7 +2189,7 @@
         }
       });
 
-      // Yerleştirilen Düz Platformlar (1, 2, 3 Blok) ve Tuzaklar
+      // Yerleştirilen Düz Platformlar ve Tuzaklar
       sawAngle += 0.16;
       const laserOn = isLaserActive();
       const objs = roomState?.objects || {};
@@ -1983,19 +2202,16 @@
           const count = ITEM_TYPES[o.type].blockCount;
           const totalW = count * TILE;
 
-          // Bütünleşik Ahşap Platform Gövdesi
           ctx.fillStyle = "#b45309";
           ctx.fillRect(x, y, totalW, TILE);
           ctx.fillStyle = "#92400e";
           ctx.fillRect(x + 4, y + 10, totalW - 8, TILE - 14);
 
-          // Üst Düz Çimen/Zemin Şeridi
           ctx.fillStyle = "#22c55e";
           ctx.fillRect(x, y, totalW, 8);
           ctx.fillStyle = "#16a34a";
           ctx.fillRect(x, y + 6, totalW, 3);
 
-          // Dış Çerçeve ve Perçinler
           ctx.strokeStyle = "#fef3c7";
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 1, y + 1, totalW - 2, TILE - 2);
@@ -2091,7 +2307,7 @@
         }
       });
 
-      // İnşa Modunda Fare Önizlemesi (1, 2 veya 3 Blok Genişliğinde)
+      // İnşa Modunda Fare Önizlemesi
       if (roomState?.phase === "build" && selectedItemKey && !me.placedThisRound) {
         const { gx, gy } = getAdjustedBuildOrigin(hoverGrid.gx, hoverGrid.gy, selectedItemKey);
         if (gy >= 0 && gy < ROWS) {
@@ -2110,15 +2326,24 @@
       // Hayvan Karakterleri
       if (roomState?.phase === "race") {
         Object.values(remotePlayers).forEach(rp => {
-          if (!rp.data || !rp.data.alive) return;
-          rp.x += (rp.targetX - rp.x) * 0.35;
-          rp.y += (rp.targetY - rp.y) * 0.35;
+          if (!rp || !rp.alive) return;
+          if (!Number.isFinite(rp.x) || !Number.isFinite(rp.y)) {
+            rp.x = Number.isFinite(rp.targetX) ? rp.targetX : START_POS.x;
+            rp.y = Number.isFinite(rp.targetY) ? rp.targetY : START_POS.y;
+          }
+          const age = Math.min(80, Date.now() - (rp.lastUpdate || Date.now()));
+          const predictedX = rp.targetX + (rp.vx || 0) * (age / 16.6);
+          const predictedY = rp.targetY + (rp.vy || 0) * (age / 16.6);
+
+          rp.x += (predictedX - rp.x) * 0.42;
+          rp.y += (predictedY - rp.y) * 0.42;
+
           drawAnimalCharacter(
             rp.x, rp.y,
-            rp.data.animal || "horse",
-            rp.data.facing || 1,
-            rp.data.wallDir || 0,
-            rp.data.finished
+            rp.data?.animal || "horse",
+            rp.facing || 1,
+            rp.wallDir || 0,
+            rp.finished
           );
         });
 
@@ -2170,6 +2395,7 @@
     }
 
     function drawAnimalCharacter(x, y, animalType, facing, wallDir, finished) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       ctx.save();
       ctx.globalAlpha = finished ? 0.55 : 1;
 
